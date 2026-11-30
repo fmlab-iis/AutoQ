@@ -19,8 +19,6 @@
 //
 // Differences w.r.t. nTuple / FiveTuple: arbitrary rational denominators and
 // arbitrary square roots are allowed; there is no kk field.
-//
-// NOTE: this header is not included by complex.hh yet.
 
 #include <cmath>
 #include <complex>
@@ -59,12 +57,12 @@ struct AUTOQ::Complex::RadicalTuple {
     std::map<Key, Rat> terms;      // only non-zero coefficients are stored
 
     template <typename T, typename = std::enable_if_t<std::is_convertible<T, Rat>::value>>
-    RadicalTuple(T in) {
+    RadicalTuple(T in) : terms() {
         Rat r = in;
         if (r != Rat(0))
             terms[Key(Int(1), 0)] = r;
     }
-    RadicalTuple() {}
+    RadicalTuple() : terms() {}
 
     static void check_N() {
         if (N < 4 || (N & (N - 1)) != 0) {

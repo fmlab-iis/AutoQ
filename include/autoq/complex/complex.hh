@@ -4,6 +4,7 @@
 #include "autoq/complex/plain.hh"
 #include "autoq/complex/ntuple.hh"
 #include "autoq/complex/fivetuple.hh"
+#include "autoq/complex/radicaltuple.hh"
 
 template <typename T>
 concept is_complex = requires (const T &x, T y, int z, boost::rational<boost::multiprecision::cpp_int> theta) {
@@ -42,11 +43,14 @@ namespace AUTOQ
         /* Users can define multiple types of amplitudes in the following line, */
         struct nTuple;
         struct FiveTuple;
+        struct RadicalTuple;
         struct Plain;
         #ifdef COMPLEX_nTuple
             using Complex = nTuple;
         #elif defined COMPLEX_FiveTuple
             using Complex = FiveTuple;
+        #elif defined COMPLEX_RadicalTuple
+            using Complex = RadicalTuple;
         #elif defined COMPLEX_Plain
             using Complex = Plain;
         #endif

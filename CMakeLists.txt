@@ -140,7 +140,7 @@ if (DEBUG_INFO_FOR_RELEASE)
 endif()
 
 # C++ standard, project define, and common warning flags (all targets)
-set(AUTOQ_CXX_FLAGS_EXTRA "-std=c++20 -DCOMPLEX_FiveTuple -pedantic-errors -Wextra -Wall -Wfloat-equal -Wctor-dtor-privacy -Weffc++ -Woverloaded-virtual -Wold-style-cast -fdiagnostics-show-option")
+set(AUTOQ_CXX_FLAGS_EXTRA "-std=c++20 -DCOMPLEX_RadicalTuple -pedantic-errors -Wextra -Wall -Wfloat-equal -Wctor-dtor-privacy -Weffc++ -Woverloaded-virtual -Wold-style-cast -fdiagnostics-show-option")
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} ${AUTOQ_CXX_FLAGS_EXTRA}")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} ${AUTOQ_CXX_FLAGS_EXTRA}")
 
