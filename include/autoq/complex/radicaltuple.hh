@@ -56,13 +56,24 @@ struct AUTOQ::Complex::RadicalTuple {
     inline static long long N = 4; // zeta = exp(i*pi/N); N must be a power of two, N >= 4
     std::map<Key, Rat> terms;      // only non-zero coefficients are stored
 
+    // Dummy "sqrt2^k exponent", kept only for source compatibility with code written for
+    // the FiveTuple/nTuple representations (e.g. SymbolicComplex::max_k and
+    // adjust_k_and_discard).  This representation has no such exponent, so the value is
+    // ignored by ==, <, hash_value and all arithmetic.
+    Int kk_;
+
     template <typename T, typename = std::enable_if_t<std::is_convertible<T, Rat>::value>>
-    RadicalTuple(T in) : terms() {
+    RadicalTuple(T in) : terms(), kk_(0) {
         Rat r = in;
         if (r != Rat(0))
             terms[Key(Int(1), 0)] = r;
     }
-    RadicalTuple() : terms() {}
+    RadicalTuple() : terms(), kk_(0) {}
+
+    Int& k() { return kk_; }
+    const Int& k() const { return kk_; }
+    void increase_k() { ++kk_; }
+    void adjust_k(const Int &dk) { kk_ += dk; }
 
     static void check_N() {
         if (N < 4 || (N & (N - 1)) != 0) {
