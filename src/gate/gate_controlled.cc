@@ -5,17 +5,61 @@
 
 template <typename Symbol>
 void AUTOQ::Automata<Symbol>::general_controlled_gate(int c, int t, const std::function<Symbol(const Symbol&, const Symbol&)> &u1u2, const std::function<Symbol(const Symbol&, const Symbol&)> &u3u4, const std::function<Symbol(const Symbol&)> &multiply_by_c0) {
-    if (c <= t) {
-        THROW_AUTOQ_ERROR("We require c > t here.");
+    if (c == t) {
+        THROW_AUTOQ_ERROR("The control and the target must be different qubits.");
     }
     general_controlled_gate(c, c, t, u1u2, u3u4, multiply_by_c0);
 }
 
 template <typename Symbol>
 void AUTOQ::Automata<Symbol>::general_controlled_gate(int c, int c2, int t, const std::function<Symbol(const Symbol&, const Symbol&)> &u1u2, const std::function<Symbol(const Symbol&, const Symbol&)> &u3u4, const std::function<Symbol(const Symbol&)> &multiply_by_c0) {
+    if (c == c2 && c < t) {
+        // A single control above the target (the case of the LSTA paper, Sec. 5.2, where the
+        // control level is smaller than the target level). Build B = U_t(A) without reduction:
+        // the state numbers of all levels up to t stay those of A. Then keep A as it is
+        // (control = 0), and at the control level let the 1-child lead into a copy of B whose
+        // states are shifted by stateNum (control = 1). multiply_by_c0 scales the leaves of A.
+        Automata<Symbol> aut2 = *this;
+        aut2.general_single_qubit_gate(t, u1u2, u3u4, false);
+        const State shift = stateNum;
+
+        Automata<Symbol> result = *this;
+        result.transitions.clear();
+        for (const auto &tr : transitions) {
+            SymbolTag key = tr.first;
+            if (key.is_leaf()) {
+                key.symbol() = multiply_by_c0(key.symbol());
+            }
+            const bool is_control_level = key.is_internal() && key.symbol().qubit() == c;
+            for (const auto &out_ins : tr.second) {
+                for (const auto &in : out_ins.second) {
+                    if (is_control_level) {
+                        assert(in.size() == 2);
+                        result.transitions[key][out_ins.first].insert({in.at(0), in.at(1) + shift});
+                    } else {
+                        result.transitions[key][out_ins.first].insert(in);
+                    }
+                }
+            }
+        }
+        for (const auto &tr : aut2.transitions) {
+            const SymbolTag &key = tr.first;
+            if (key.is_internal() && key.symbol().qubit() <= c) continue;
+            for (const auto &out_ins : tr.second) {
+                for (auto in : out_ins.second) {
+                    for (auto &s : in) s += shift;
+                    result.transitions[key][out_ins.first + shift].insert(in);
+                }
+            }
+        }
+        result.stateNum = shift + aut2.stateNum;
+        *this = result;
+        return;
+    }
+
     auto minC = std::min(c, c2);
     if (minC <= t) {
-        THROW_AUTOQ_ERROR("We require all c's > t here.");
+        THROW_AUTOQ_ERROR("We require all c's > t here (or a single control c < t).");
     }
 
     AUTOQ::Automata<Symbol> result;

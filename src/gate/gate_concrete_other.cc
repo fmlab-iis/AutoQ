@@ -120,17 +120,9 @@ void AUTOQ::Automata<Symbol>::ControlledUnitary(int c, int t, const Symbol &u00,
     if constexpr (std::is_same_v<Symbol, AUTOQ::Symbol::Concrete>) {
         auto start = std::chrono::steady_clock::now();
         assert(c != t);
-        const auto u1u2 = [u00, u01](const Symbol &l, const Symbol &r) -> Symbol { return u00 * l + u01 * r; };
-        const auto u3u4 = [u10, u11](const Symbol &l, const Symbol &r) -> Symbol { return u10 * l + u11 * r; };
-        if (c > t) {
-            general_controlled_gate(c, t, u1u2, u3u4);
-        } else {
-            // general_controlled_gate needs the control below the target, so swap the
-            // two qubits, apply the gate with the roles exchanged, and swap back.
-            Swap(c, t); stats_->gateCount--; // prevent repeated counting
-            general_controlled_gate(t, c, u1u2, u3u4);
-            Swap(c, t); stats_->gateCount--; // prevent repeated counting
-        }
+        general_controlled_gate(c, t,
+            [u00, u01](const Symbol &l, const Symbol &r) -> Symbol { return u00 * l + u01 * r; },
+            [u10, u11](const Symbol &l, const Symbol &r) -> Symbol { return u10 * l + u11 * r; });
         reduce();
         stats_->gateCount++;
         auto duration = std::chrono::steady_clock::now() - start;

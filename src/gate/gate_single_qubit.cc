@@ -4,7 +4,7 @@
 #include "autoq/gate_macros.hh"
 
 template <typename Symbol>
-void AUTOQ::Automata<Symbol>::general_single_qubit_gate(int t, const std::function<Symbol(const Symbol&, const Symbol&)> &u1u2, const std::function<Symbol(const Symbol&, const Symbol&)> &u3u4) {
+void AUTOQ::Automata<Symbol>::general_single_qubit_gate(int t, const std::function<Symbol(const Symbol&, const Symbol&)> &u1u2, const std::function<Symbol(const Symbol&, const Symbol&)> &u3u4, bool do_reduce) {
     AUTOQ::Automata<Symbol> result;
     gate_copy_result_base_and_check_overflow(result, *this);
 
@@ -101,7 +101,7 @@ void AUTOQ::Automata<Symbol>::general_single_qubit_gate(int t, const std::functi
     }
     flush_qcfi_to_result<Symbol>(result, qcfi, possible_next_level_states, false);
     result.stateNum = R(stateNum-1, stateNum-1) + 1;
-    result.reduce();
+    if (do_reduce) result.reduce();
     *this = result;
 }
 
