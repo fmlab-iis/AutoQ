@@ -77,6 +77,8 @@ inline bool exact_backend() {
     return AUTOQ::Complex::nTuple::N == 4;
 #elif defined(COMPLEX_FiveTuple)
     return true;
+#elif defined(COMPLEX_RadicalTuple)
+    return true;
 #else
     return false;
 #endif
@@ -260,7 +262,7 @@ inline bool member(const CompressedRun& target,
 inline Result check_inclusion(const Aut& a, const Aut& b, Options options) {
     Result result;
     if (!detail::exact_backend()) {
-        result.message = "Requires FiveTuple or nTuple with N=4";
+        result.message = "Requires FiveTuple, nTuple with N=4, or RadicalTuple";
         return result;
     }
     if (options.qubits < 0) {
