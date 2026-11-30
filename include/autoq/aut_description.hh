@@ -239,12 +239,14 @@ public:
     void CX();
     void Phase(const boost::rational<boost::multiprecision::cpp_int> &r);
     void CK(int c, int t);
-    /// Controlled rotation about Y: on the target t, when control c is 1, applies
-    /// [[cos_half, -sin_half], [sin_half, cos_half]]. The caller supplies cos(theta/2)
-    /// and sin(theta/2) as symbols (e.g. sqrt(3)/2 and 1/2 for theta = pi/3), so angles
-    /// outside the supported root-of-unity grid can be used. Concrete automata only;
-    /// c may be smaller or larger than t.
-    void CRy(int c, int t, const Symbol &cos_half, const Symbol &sin_half);
+    /// General controlled single-qubit unitary. When control c is 1, the target t is
+    /// multiplied by [[u00, u01], [u10, u11]] (new |0> amplitude = u00*l + u01*r,
+    /// new |1> amplitude = u10*l + u11*r, where l and r are the old |0> and |1>
+    /// amplitudes); when c is 0 nothing changes. The caller supplies the entries as
+    /// symbols, so any matrix representable by the amplitude type can be used (e.g.
+    /// Ry(pi/3) = [[sqrt3/2, -1/2], [1/2, sqrt3/2]]). Concrete automata only; c may
+    /// be smaller or larger than t. The caller is responsible for unitarity.
+    void ControlledUnitary(int c, int t, const Symbol &u00, const Symbol &u01, const Symbol &u10, const Symbol &u11);
     Automata measure(int t, bool outcome) const;
     /**************************************/
 

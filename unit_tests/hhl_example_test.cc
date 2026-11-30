@@ -20,9 +20,10 @@
  *    -sqrt3/4, 1/4, sqrt3/4, 3/4).  No amplitude is normalized away: the
  *    ancilla is not measured except in the last check.
  *
- *    The paper uses controlled-U, U^2, U^-1, QFT and the controlled RY(pi/3),
- *    RY(pi).  They are built from existing gates, except RY(pi/3), which needs
- *    cos(pi/6) = sqrt3/2 and is done with Automata::CRy.
+ *    Like the paper, the controlled-U, U^2, U^-1, controlled phase and the
+ *    controlled rotations RY(pi/3), RY(pi) are applied directly as 2x2 unitaries
+ *    with Automata::ControlledUnitary; only H, Swap and the final measurement
+ *    are ordinary gates.
  *
  *****************************************************************************/
 
@@ -52,6 +53,39 @@ using Sym = AUTOQ::Symbol::Concrete;
 constexpr int B = 1, C1 = 2, C0 = 3, A = 4; // |b c1 c0 a>
 
 RT q(long n, long d = 1) { return RT(Rat(n, d)); }
+RT imag_unit() { return RT::Angle(Rat(1, 4)); } // i
+RT sqrt3_over_2() { return RT::Sqrt(Rat(3, 4)); }
+
+// A 2x2 matrix [[a, b], [c, d]].
+struct Mat { RT a, b, c, d; };
+
+void apply(Aut &aut, int control, int target, const Mat &m) {
+    aut.ControlledUnitary(control, target, Sym(m.a), Sym(m.b), Sym(m.c), Sym(m.d));
+}
+
+// U = e^{iAt} = 1/2 [[-1+i, 1+i], [1+i, -1+i]]                (Eq. 36)
+Mat U() {
+    const RT i = imag_unit();
+    const RT diag = q(-1, 2) + i * q(1, 2), off = q(1, 2) + i * q(1, 2);
+    return {diag, off, off, diag};
+}
+// U^-1 = U^dagger = 1/2 [[-1-i, 1-i], [1-i, -1-i]]             (Eq. 39)
+Mat Uinv() {
+    const RT i = imag_unit();
+    const RT diag = q(-1, 2) - i * q(1, 2), off = q(1, 2) - i * q(1, 2);
+    return {diag, off, off, diag};
+}
+// U^2 = U^-2 = [[0, -1], [-1, 0]]                              (Eq. 37)
+Mat U2() { return {q(0), q(-1), q(-1), q(0)}; }
+// Controlled phase diag(1, +-i) used by the (inverse) QFT.
+Mat Phase(bool inverse) { return {q(1), q(0), q(0), inverse ? q(0) - imag_unit() : imag_unit()}; }
+// Ry(pi/3) = [[sqrt3/2, -1/2], [1/2, sqrt3/2]] and Ry(pi) = [[0, -1], [1, 0]]   (Eq. 48)
+Mat RyPi3() { return {sqrt3_over_2(), q(-1, 2), q(1, 2), sqrt3_over_2()}; }
+Mat RyPi() { return {q(0), q(-1), q(1), q(0)}; }
+
+// The paper's QFT / IQFT on the clock register (c1 is the high bit), Eqs. (55)-(58), (62)-(63).
+void QFT(Aut &a) { a.H(C1); apply(a, C0, C1, Phase(false)); a.H(C0); a.Swap(C1, C0); }
+void IQFT(Aut &a) { a.Swap(C1, C0); a.H(C0); apply(a, C0, C1, Phase(true)); a.H(C1); }
 
 // Perfect binary tree whose leaf i (qubit 1 = most significant bit) has amplitude amp[i].
 Aut from_amplitudes(const std::vector<RT> &amp) {
@@ -93,52 +127,34 @@ void check(const Aut &got, const std::vector<RT> &amp, const std::string &what) 
         "\nexpected\n" + AUTOQ::Serialization::TimbukSerializer::Serialize(want));
 }
 
-// Controlled-S and its inverse: controlled phase of +-pi/2 = T_c T_t CX Tdg_t CX.
-void CS(Aut &a, int c, int t) { a.CX(c, t); a.Tdg(t); a.CX(c, t); a.T(t); a.T(c); }
-void CSdg(Aut &a, int c, int t) { a.CX(c, t); a.T(t); a.CX(c, t); a.Tdg(t); a.Tdg(c); }
-
-// U = e^{iAt} = 1/2 [[-1+i, 1+i], [1+i, -1+i]] = H diag(i, -1) H   (Eq. 36).
-void CU(Aut &a, int c) { a.H(B); a.S(c); CS(a, c, B); a.H(B); }
-// U^-1 = H diag(-i, -1) H   (Eq. 39).
-void CUinv(Aut &a, int c) { a.H(B); a.Sdg(c); CSdg(a, c, B); a.H(B); }
-// U^2 = U^-2 = [[0,-1],[-1,0]] = -X   (Eq. 37); controlled(-X) = Z_c CX.
-void CU2(Aut &a, int c) { a.CX(c, B); a.Z(c); }
-
-// The paper's QFT / IQFT on the clock register (c1 is the high bit), Eqs. (55)-(58), (62)-(63).
-void QFT(Aut &a) { a.H(C1); CS(a, C0, C1); a.H(C0); a.Swap(C1, C0); }
-void IQFT(Aut &a) { a.Swap(C1, C0); a.H(C0); CSdg(a, C0, C1); a.H(C1); }
-
 } // namespace
 
-// CRy(c, t, cos(theta/2), sin(theta/2)) with theta = pi/3: [[sqrt3/2, -1/2], [1/2, sqrt3/2]]
-// on the target when the control is 1, for the control above and below the target.
-BOOST_AUTO_TEST_CASE(CRy_both_control_orders)
+// ControlledUnitary with Ry(pi/3), for the control above and below the target.
+BOOST_AUTO_TEST_CASE(ControlledUnitary_both_control_orders)
 {
-    const Sym c(RT::Sqrt(Rat(3, 4))), s(q(1, 2));
-    const RT r = RT::Sqrt(Rat(3, 4)); // sqrt3/2
+    const RT r = sqrt3_over_2();
 
     Aut a = Aut::zero(2); // |00>: control 0, nothing happens
-    a.CRy(1, 2, c, s);
+    apply(a, 1, 2, RyPi3());
     check(a, vec(4, {{0, q(1)}}), "control 0");
 
     a = Aut::zero(2); a.X(1); // |10>, control above target
-    a.CRy(1, 2, c, s);
+    apply(a, 1, 2, RyPi3());
     check(a, vec(4, {{2, r}, {3, q(1, 2)}}), "|10>, control 1 above target 2");
 
     a = Aut::zero(2); a.X(1); a.X(2); // |11>
-    a.CRy(1, 2, c, s);
+    apply(a, 1, 2, RyPi3());
     check(a, vec(4, {{2, q(-1, 2)}, {3, r}}), "|11>, control 1 above target 2");
 
     a = Aut::zero(2); a.X(2); // |01>, control below target
-    a.CRy(2, 1, c, s);
+    apply(a, 2, 1, RyPi3());
     check(a, vec(4, {{1, r}, {3, q(1, 2)}}), "|01>, control 2 below target 1");
 }
 
 BOOST_AUTO_TEST_CASE(hhl_walkthrough_step_by_step)
 {
-    const RT S3 = RT::Sqrt(Rat(3));          // sqrt3
-    const RT I = RT::Angle(Rat(1, 4));       // i
-    const RT s3_4 = S3 * q(1, 4);            // sqrt3/4 = 0.4330...
+    const RT I = imag_unit();
+    const RT s3_4 = RT::Sqrt(Rat(3)) * q(1, 4); // sqrt3/4 = 0.4330...
 
     Aut a = Aut::zero(4);
     check(a, vec(16, {{0, q(1)}}), "|psi_0> = |0000> (Eq. 49)");
@@ -151,7 +167,8 @@ BOOST_AUTO_TEST_CASE(hhl_walkthrough_step_by_step)
           "|psi_2> (Eq. 51)");
 
     // Controlled-U^2 (c1) and controlled-U (c0): Eq. (53)
-    CU2(a, C1); CU(a, C0);
+    apply(a, C1, B, U2());
+    apply(a, C0, B, U());
     check(a, vec(16, {
               {2, q(1, 4) + I * q(1, 4)},   // (1+i)/4   |0010>
               {4, q(-1, 2)},                // -1/2      |0100>
@@ -166,22 +183,22 @@ BOOST_AUTO_TEST_CASE(hhl_walkthrough_step_by_step)
     check(a, vec(16, {{2, q(1, 2)}, {4, q(-1, 2)}, {10, q(1, 2)}, {12, q(1, 2)}}),
           "|psi_4> (Eq. 59)");
 
-    // Controlled rotation of the ancilla, Eq. (48): RY(pi) controlled by c0 (RY(pi) = X Z),
-    // RY(pi/3) controlled by c1 with cos(pi/6) = sqrt3/2 and sin(pi/6) = 1/2.
-    a.CZ(C0, A); a.CX(C0, A);
-    a.CRy(C1, A, Sym(RT::Sqrt(Rat(3, 4))), Sym(q(1, 2)));
+    // Controlled rotation of the ancilla, Eq. (48): Ry(pi) controlled by c0, Ry(pi/3) by c1.
+    apply(a, C0, A, RyPi());
+    apply(a, C1, A, RyPi3());
     check(a, vec(16, {
-              {3, q(1, 2)},    // |0011>
+              {3, q(1, 2)},     // |0011>
               {4, q(0) - s3_4}, // -sqrt3/4 |0100>
-              {5, q(-1, 4)},   // -1/4     |0101>
-              {11, q(1, 2)},   // |1011>
-              {12, s3_4},      // sqrt3/4  |1100>
-              {13, q(1, 4)}    // 1/4      |1101>
+              {5, q(-1, 4)},    // -1/4     |0101>
+              {11, q(1, 2)},    // |1011>
+              {12, s3_4},       // sqrt3/4  |1100>
+              {13, q(1, 4)}     // 1/4      |1101>
           }), "|psi_5> (Eq. 60)");
 
     // QFT, inverse controlled-U^2 / U^-1, Hadamards on the clock: Eqs. (62)-(66).
     QFT(a);
-    CU2(a, C1); CUinv(a, C0);
+    apply(a, C1, B, U2());
+    apply(a, C0, B, Uinv());
     a.H(C1); a.H(C0);
     check(a, vec(16, {
               {0, q(0) - s3_4}, // -0.4330  |0000>
