@@ -239,6 +239,12 @@ public:
     void CX();
     void Phase(const boost::rational<boost::multiprecision::cpp_int> &r);
     void CK(int c, int t);
+    /// Controlled rotation about Y: on the target t, when control c is 1, applies
+    /// [[cos_half, -sin_half], [sin_half, cos_half]]. The caller supplies cos(theta/2)
+    /// and sin(theta/2) as symbols (e.g. sqrt(3)/2 and 1/2 for theta = pi/3), so angles
+    /// outside the supported root-of-unity grid can be used. Concrete automata only;
+    /// c may be smaller or larger than t.
+    void CRy(int c, int t, const Symbol &cos_half, const Symbol &sin_half);
     Automata measure(int t, bool outcome) const;
     /**************************************/
 

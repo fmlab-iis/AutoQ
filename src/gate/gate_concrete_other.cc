@@ -1,4 +1,4 @@
-/** Concrete other: Tdg, Sdg, Swap, CX(), Phase, CK, randG, measure. */
+/** Concrete other: Tdg, Sdg, Swap, CX(), Phase, CK, CRy, randG, measure. */
 #include "autoq/aut_description.hh"
 #include "autoq/util/util.hh"
 #include "autoq/gate_macros.hh"
@@ -113,6 +113,32 @@ void AUTOQ::Automata<Symbol>::CK(int c, int t) {
     stats_->gateCount++;
     auto duration = std::chrono::steady_clock::now() - start;
     if (stats_->gateLog) std::cout << "CK" << c << "," << t << "：" << stateNum << " states " << count_transitions() << " transitions " << AUTOQ::Util::Convert::ToString(duration) << "\n";
+}
+
+template <typename Symbol>
+void AUTOQ::Automata<Symbol>::CRy(int c, int t, const Symbol &cos_half, const Symbol &sin_half) {
+    if constexpr (std::is_same_v<Symbol, AUTOQ::Symbol::Concrete>) {
+        auto start = std::chrono::steady_clock::now();
+        assert(c != t);
+        const auto u1u2 = [cos_half, sin_half](const Symbol &l, const Symbol &r) -> Symbol { return cos_half * l - sin_half * r; };
+        const auto u3u4 = [cos_half, sin_half](const Symbol &l, const Symbol &r) -> Symbol { return sin_half * l + cos_half * r; };
+        if (c > t) {
+            general_controlled_gate(c, t, u1u2, u3u4);
+        } else {
+            // general_controlled_gate needs the control below the target, so swap the
+            // two qubits, apply the gate with the roles exchanged, and swap back.
+            Swap(c, t); stats_->gateCount--; // prevent repeated counting
+            general_controlled_gate(t, c, u1u2, u3u4);
+            Swap(c, t); stats_->gateCount--; // prevent repeated counting
+        }
+        reduce();
+        stats_->gateCount++;
+        auto duration = std::chrono::steady_clock::now() - start;
+        if (stats_->gateLog) std::cout << "CRy" << c << "," << t << "：" << stateNum << " states " << count_transitions() << " transitions " << AUTOQ::Util::Convert::ToString(duration) << "\n";
+    } else {
+        (void)c; (void)t; (void)cos_half; (void)sin_half;
+        THROW_AUTOQ_ERROR("CRy is only supported for concrete automata.");
+    }
 }
 
 template <typename Symbol>
