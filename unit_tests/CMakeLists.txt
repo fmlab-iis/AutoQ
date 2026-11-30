@@ -8,6 +8,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 set(TESTS
   "explicit_tree_aut_test"
+  "hhl_example_test"
   "qasm_parsing_inclusion_cli_test"
   "radical_tuple_test"
   "span_inclusion_test"

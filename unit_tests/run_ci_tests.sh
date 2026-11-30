@@ -9,7 +9,7 @@ chmod +x "$AUTOQ_TEST_CLI"
 cd "$tests"
 # Preserve the existing test invocation and add both new targets.
 # Run binaries directly: downloaded artifacts have relocated CTest paths.
-for test in explicit_tree_aut_test radical_tuple_test span_inclusion_test span_inclusion_cli_test; do
+for test in explicit_tree_aut_test radical_tuple_test hhl_example_test span_inclusion_test span_inclusion_cli_test; do
     chmod +x "./$test"
     echo "=== Running $test ==="
     "./$test" --report_level=detailed
