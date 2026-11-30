@@ -148,15 +148,24 @@ struct AUTOQ::Complex::RadicalTuple {
         return r;
     }
 
+    // Prints in ExtendedDirac syntax so that serialized automata can be parsed back:
+    //     (q)*ei2pi(j/(2N)) + ...        (rational q, zeta^j = ei2pi(j/(2N)))
+    // Terms with a radical sqrt(d), d > 1, are printed as (q)*sqrt(d)*...; the
+    // ExtendedDirac grammar has no sqrt function, so those cannot be parsed back.
     friend std::ostream& operator<<(std::ostream& os, const RadicalTuple& obj) {
         if (obj.terms.empty()) return os << "0";
         bool first = true;
         for (const auto &kv : obj.terms) {
             if (!first) os << " + ";
             first = false;
-            os << "(" << kv.second << ")*sqrt(" << kv.first.first << ")*z^" << kv.first.second;
+            const Rat &q = kv.second;
+            os << "(" << q.numerator();
+            if (q.denominator() != 1) os << "/" << q.denominator();
+            os << ")";
+            if (kv.first.first != 1) os << "*sqrt(" << kv.first.first << ")";
+            if (kv.first.second != 0) os << "*ei2pi(" << kv.first.second << "/" << 2 * N << ")";
         }
-        return os << "  [z=exp(i*pi/" << N << ")]";
+        return os;
     }
 
     RadicalTuple operator+(const RadicalTuple &o) const {
