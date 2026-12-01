@@ -25,6 +25,7 @@
 #include <CLI11.hpp>
 #include <version.h>
 #include "span_command.hh"
+#include "aqhl_command.hh"
 
 using namespace std;
 
@@ -204,6 +205,7 @@ try {
 
     CLI::App app{"AutoQ 2.0: An automata-based C++ tool for quantum program verification."};
     SpanCommand span_command(app);
+    AqhlCommand aqhl_command(app);
     std::string pre, circuit, post, circuit1, circuit2;
 
     bool summarize_loops = false;
@@ -251,6 +253,7 @@ try {
         return 0;
     }
     if (span_command.parsed()) return span_command.run();
+    if (aqhl_command.parsed()) return aqhl_command.run();
 
     auto start = chrono::steady_clock::now();
     // bool runConcrete; // or runSymbolic

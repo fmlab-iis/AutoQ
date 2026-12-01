@@ -1,0 +1,249 @@
+#ifndef AUTOQ_AQHL_PROOF_TREE_HH
+#define AUTOQ_AQHL_PROOF_TREE_HH
+
+#include <cstddef>
+#include <iostream>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+#include "autoq/aut_description.hh"
+#include "autoq/span/inclusion.hh"
+
+// Forward proof trees for straight-line circuits over concrete automata.
+// The rule names (Ax.UT, R.SC, R.Or) are labels only; they have not been
+// checked against the aQHL paper.
+namespace AUTOQ::AQHL {
+using Aut = AUTOQ::ConcreteAutomata;
+
+struct Obligation {
+    std::string text{};
+    AUTOQ::Span::Result result{};
+};
+
+struct Node {
+    std::string rule{};
+    std::string program{};
+    std::size_t pre = 0;
+    std::size_t post = 0;
+    std::vector<Node> premises;
+    std::optional<Obligation> obligation{};
+};
+
+struct ProofTree {
+    std::vector<Aut> predicates;
+    std::vector<std::string> names;
+    Node root;
+    std::size_t add(const Aut& aut, const std::string& name) {
+        predicates.push_back(aut);
+        names.push_back(name);
+        return predicates.size() - 1;
+    }
+};
+
+enum class Verdict { Valid, Invalid, Inconclusive, Unsupported };
+
+inline Node leaf(const std::string& rule, const std::string& program,
+                 std::size_t pre, std::size_t post) {
+    Node n;
+    n.rule = rule;
+    n.program = program;
+    n.pre = pre;
+    n.post = post;
+    return n;
+}
+
+// Left-associative sequencing: ((s1; s2); s3); ...
+inline Node sequence(Node left, Node right) {
+    Node n;
+    n.rule = "R.SC";
+    n.program = left.program + "; " + right.program;
+    n.pre = left.pre;
+    n.post = right.post;
+    n.premises.push_back(std::move(left));
+    n.premises.push_back(std::move(right));
+    return n;
+}
+
+inline Node consequence(Node body, std::size_t post, Obligation obligation) {
+    Node n;
+    n.rule = "R.Or";
+    n.program = body.program;
+    n.pre = body.pre;
+    n.post = post;
+    n.obligation = std::move(obligation);
+    n.premises.push_back(std::move(body));
+    return n;
+}
+
+namespace detail {
+inline void scan(const Node& n, bool& invalid, bool& limit, bool& unsupported) {
+    if (n.obligation) {
+        switch (n.obligation->result.outcome) {
+            case AUTOQ::Span::Outcome::Included: break;
+            case AUTOQ::Span::Outcome::NotIncluded: invalid = true; break;
+            case AUTOQ::Span::Outcome::ResourceLimit: limit = true; break;
+            case AUTOQ::Span::Outcome::UnsupportedInput: unsupported = true; break;
+        }
+    }
+    for (const auto& child : n.premises) scan(child, invalid, limit, unsupported);
+}
+
+inline std::string abbreviate(const std::string& s, std::size_t max_size) {
+    if (s.size() <= max_size) return s;
+    return s.substr(0, max_size - 3) + "...";
+}
+
+inline const char* mark(AUTOQ::Span::Outcome outcome) {
+    switch (outcome) {
+        case AUTOQ::Span::Outcome::Included: return "✓";
+        case AUTOQ::Span::Outcome::NotIncluded: return "✗";
+        default: return "?";
+    }
+}
+
+inline std::string label(const ProofTree& t, const Node& n) {
+    std::ostringstream o;
+    o << n.rule << "  {" << t.names.at(n.pre) << "} " << abbreviate(n.program, 64)
+      << " {" << t.names.at(n.post) << "}";
+    if (n.obligation) {
+        const auto outcome = n.obligation->result.outcome;
+        o << "  [" << n.obligation->text << ": " << AUTOQ::Span::to_string(outcome)
+          << " " << mark(outcome) << "]";
+    }
+    return o.str();
+}
+
+inline void print_node(std::ostream& os, const ProofTree& t, const Node& n,
+                       const std::string& prefix, bool is_root, bool is_last) {
+    os << prefix << (is_root ? "" : (is_last ? "└─ " : "├─ ")) << label(t, n) << std::endl;
+    const std::string child_prefix = prefix + (is_root ? "" : (is_last ? "   " : "│  "));
+    for (std::size_t i = 0; i < n.premises.size(); ++i)
+        print_node(os, t, n.premises[i], child_prefix, false, i + 1 == n.premises.size());
+}
+
+// Reuses Automata::print_language by capturing std::cout, so the output format
+// is exactly the one used elsewhere in AutoQ: one generator per tree, written
+// as a sum of (amplitude)|basis> terms with nonzero amplitude.
+inline std::vector<std::string> generators(const Aut& aut) {
+    Aut copy = aut;
+    copy.fraction_simplification();
+    std::ostringstream buffer;
+    std::streambuf* old = std::cout.rdbuf(buffer.rdbuf());
+    try {
+        copy.print_language();
+    } catch (...) {
+        std::cout.rdbuf(old);
+        throw;
+    }
+    std::cout.rdbuf(old);
+    const std::string text = buffer.str();
+    std::vector<std::string> result;
+    const auto open = text.find('{');
+    const auto close = text.rfind('}');
+    if (open == std::string::npos || close == std::string::npos || close <= open + 1)
+        return result;
+    const std::string inner = text.substr(open + 1, close - open - 1);
+    std::string separator = ",";
+    separator += static_cast<char>(10);
+    separator += ' ';
+    std::size_t start = 0;
+    while (true) {
+        const auto pos = inner.find(separator, start);
+        if (pos == std::string::npos) {
+            result.push_back(inner.substr(start));
+            break;
+        }
+        result.push_back(inner.substr(start, pos - start));
+        start = pos + separator.size();
+    }
+    return result;
+}
+
+inline void print_predicates(std::ostream& os, const ProofTree& t, std::size_t max_generators) {
+    for (std::size_t i = 0; i < t.predicates.size(); ++i) {
+        const auto gens = generators(t.predicates[i]);
+        if (gens.empty()) {
+            os << t.names[i] << " = {}" << std::endl;
+            continue;
+        }
+        os << t.names[i] << " = {" << std::endl;
+        const std::size_t shown =
+            (max_generators == 0 || gens.size() <= max_generators) ? gens.size() : max_generators;
+        for (std::size_t j = 0; j < shown; ++j)
+            os << "  " << (gens[j].empty() ? std::string("0") : gens[j])
+               << (j + 1 < gens.size() ? "," : "") << std::endl;
+        if (shown < gens.size())
+            os << "  ... (+" << (gens.size() - shown) << " more)" << std::endl;
+        os << "}" << std::endl;
+    }
+}
+} // namespace detail
+
+inline Verdict verdict(const ProofTree& t) {
+    bool invalid = false, limit = false, unsupported = false;
+    detail::scan(t.root, invalid, limit, unsupported);
+    if (invalid) return Verdict::Invalid;
+    if (unsupported) return Verdict::Unsupported;
+    if (limit) return Verdict::Inconclusive;
+    return Verdict::Valid;
+}
+
+inline const char* verdict_name(Verdict v) {
+    switch (v) {
+        case Verdict::Valid: return "VALID";
+        case Verdict::Invalid: return "INVALID";
+        case Verdict::Inconclusive: return "INCONCLUSIVE";
+        case Verdict::Unsupported: return "UNSUPPORTED";
+    }
+    return "UNSUPPORTED";
+}
+
+// Same exit codes as span-inclusion.
+inline int exit_code(Verdict v) {
+    switch (v) {
+        case Verdict::Valid: return 0;
+        case Verdict::Invalid: return 2;
+        case Verdict::Inconclusive: return 3;
+        case Verdict::Unsupported: return 4;
+    }
+    return 4;
+}
+
+inline void print_failures(std::ostream& os, const Node& n) {
+    if (n.obligation && n.obligation->result.outcome != AUTOQ::Span::Outcome::Included) {
+        const auto& r = n.obligation->result;
+        os << "Obligation not discharged (" << n.rule << ", " << n.obligation->text
+           << "): " << AUTOQ::Span::to_string(r.outcome);
+        if (!r.message.empty()) os << " - " << r.message;
+        os << std::endl;
+        if (r.witness) {
+            os << "  witness (a run of the source automaton that is not in the span of the target):" << std::endl;
+            const auto& gamma = r.witness->gamma;
+            for (std::size_t d = 0; d < gamma.size(); ++d) {
+                for (const auto& [state, tr] : gamma[d]) {
+                    os << "    layer " << d << ": state " << state << " -> " << tr.label;
+                    if (!tr.children.empty()) {
+                        os << " children [";
+                        for (std::size_t k = 0; k < tr.children.size(); ++k)
+                            os << (k ? ", " : "") << tr.children[k];
+                        os << "]";
+                    }
+                    os << std::endl;
+                }
+            }
+        }
+    }
+    for (const auto& child : n.premises) print_failures(os, child);
+}
+
+inline void print(std::ostream& os, const ProofTree& t, std::size_t max_generators) {
+    os << "Proof tree (aQHL, forward):" << std::endl;
+    detail::print_node(os, t, t.root, "", true, true);
+    os << std::endl << "Predicates (generating sets; each generator lists its nonzero coordinates):" << std::endl;
+    detail::print_predicates(os, t, max_generators);
+    print_failures(os, t.root);
+}
+} // namespace AUTOQ::AQHL
+#endif
