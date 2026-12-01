@@ -9,6 +9,7 @@
 #include "autoq/aqhl/proof_tree.hh"
 #include "autoq/aut_description.hh"
 #include "autoq/span/inclusion.hh"
+#include "autoq/span/prune.hh"
 #include "autoq/util/qasm_regex.hh"
 
 // Forward proof construction. Predicates are generating sets (automata) read as
@@ -20,15 +21,20 @@
 //          L = E v P, the premise {P} S {L} holds because S(P) in R in L, and
 //          R.LP-a gives {L} while {E}; R.Or links pre to L.
 // Partial correctness only; no ranking function is computed.
+// After every measure and every join, linearly dependent generators are removed
+// (exactly, see span/prune.hh) unless Config::prune is false. Gates keep
+// independence, so they are not pruned.
 namespace AUTOQ::AQHL {
 struct Config {
     AUTOQ::Span::Limits limits{};
     std::size_t max_iterations = 64;
+    bool prune = true;
 };
 
 struct LoopResult {
     Aut invariant;
     AUTOQ::Span::Result status;
+    std::size_t iterations = 0;
 };
 
 class Prover {
@@ -64,6 +70,22 @@ private:
     int qubits_;
     Config config_;
 
+    // Removes linearly dependent generators; appends a note when it did.
+    Aut tidy(Aut a, std::string* note = nullptr) const {
+        if (!config_.prune) return a;
+        AUTOQ::Span::Options options;
+        options.qubits = qubits_;
+        options.limits = config_.limits;
+        AUTOQ::Span::PruneResult r = AUTOQ::Span::prune(a, options);
+        if (!r.pruned) return a;
+        if (note) *note += " [pruned " + std::to_string(r.before) + " -> " + std::to_string(r.after) + " generators]";
+        return r.automaton;
+    }
+
+    Aut project(const Aut& a, int qubit, bool outcome, std::string* note = nullptr) const {
+        return tidy(a.measure(qubit, outcome), note);
+    }
+
     // Strongest postcondition without building proof nodes (used by the fixpoint).
     Aut image(const Block& block, Aut a) const {
         for (const Stmt& s : block) {
@@ -73,14 +95,14 @@ private:
                     break;
                 case StmtKind::If: {
                     const bool then_outcome = !s.negate;
-                    Aut t = image(s.then_block, a.measure(s.qubit, then_outcome));
-                    Aut e = image(s.else_block, a.measure(s.qubit, !then_outcome));
-                    a = t || e;
+                    Aut t = image(s.then_block, project(a, s.qubit, then_outcome));
+                    Aut e = image(s.else_block, project(a, s.qubit, !then_outcome));
+                    a = tidy(t || e);
                     break;
                 }
                 case StmtKind::While: {
                     const LoopResult lr = fixpoint(s, a);
-                    a = lr.invariant.measure(s.qubit, s.negate);
+                    a = project(lr.invariant, s.qubit, s.negate);
                     break;
                 }
             }
@@ -95,15 +117,32 @@ private:
         const bool continue_outcome = !s.negate;
         Aut r = entry;
         for (std::size_t k = 0; k < config_.max_iterations; ++k) {
-            Aut next = image(s.body, r.measure(s.qubit, continue_outcome));
+            Aut next = image(s.body, project(r, s.qubit, continue_outcome));
             AUTOQ::Span::Result res = AUTOQ::Span::check_inclusion(next, r, options);
-            if (res.outcome != AUTOQ::Span::Outcome::NotIncluded) return LoopResult{r, res};
-            r = r || next;
+            if (res.outcome != AUTOQ::Span::Outcome::NotIncluded) return LoopResult{r, res, k};
+            r = tidy(r || next);
         }
         AUTOQ::Span::Result limit;
         limit.outcome = AUTOQ::Span::Outcome::ResourceLimit;
         limit.message = "loop fixpoint iteration limit reached";
-        return LoopResult{r, limit};
+        return LoopResult{r, limit, config_.max_iterations};
+    }
+
+    std::string projection_origin(std::size_t from, int qubit, bool outcome, const std::string& role) const {
+        return tree_.names.at(from) + " projected onto q[" + std::to_string(qubit - 1) + "]=" +
+               (outcome ? "1" : "0") + " (" + role + ")";
+    }
+
+    std::size_t add_projection(std::size_t from, int qubit, bool outcome, const std::string& role) {
+        std::string origin = projection_origin(from, qubit, outcome, role);
+        const Aut projected = project(tree_.predicates.at(from), qubit, outcome, &origin);
+        return tree_.add_fresh(projected, origin);
+    }
+
+    std::size_t add_join(std::size_t x, std::size_t y, const std::string& role) {
+        std::string origin = tree_.names.at(x) + " ∨ " + tree_.names.at(y) + " (" + role + ")";
+        const Aut joined = tidy(tree_.predicates.at(x) || tree_.predicates.at(y), &origin);
+        return tree_.add_fresh(joined, origin);
     }
 
     Node weaken_post(Node body, std::size_t post) {
@@ -125,19 +164,19 @@ private:
     Node prove_gate(const Stmt& s, std::size_t pre) {
         Aut a = tree_.predicates.at(pre);
         a.single_gate_execute(s.text, re_, perm_);
-        const std::size_t post = tree_.add_fresh(a);
+        const std::size_t post = tree_.add_fresh(a, tree_.names.at(pre) + " after " + s.display);
         return leaf("Ax.UT", s.display, pre, post);
     }
 
     Node prove_if(const Stmt& s, std::size_t pre) {
-        const Aut a = tree_.predicates.at(pre);
         const bool then_outcome = !s.negate;
-        const std::size_t p_then = tree_.add_fresh(a.measure(s.qubit, then_outcome));
-        const std::size_t p_else = tree_.add_fresh(a.measure(s.qubit, !then_outcome));
-        const std::size_t w = tree_.add_fresh(tree_.predicates.at(p_then) || tree_.predicates.at(p_else));
+        const std::size_t p_then = add_projection(pre, s.qubit, then_outcome, s.display + ", precondition of the then-branch");
+        const std::size_t p_else = add_projection(pre, s.qubit, !then_outcome, s.display + ", precondition of the else-branch");
+        const std::size_t w = add_join(p_then, p_else,
+            "precondition of R.IF-a; " + tree_.names.at(pre) + " is inside it because every vector a = M0 a + M1 a");
         Node n_then = prove_block(s.then_block, p_then);
         Node n_else = prove_block(s.else_block, p_else);
-        const std::size_t q = tree_.add_fresh(tree_.predicates.at(n_then.post) || tree_.predicates.at(n_else.post));
+        const std::size_t q = add_join(n_then.post, n_else.post, "common postcondition of both branches");
         Node node;
         node.rule = "R.IF-a";
         node.program = s.display;
@@ -154,10 +193,15 @@ private:
         const Aut entry = tree_.predicates.at(pre);
         const LoopResult fixed = fixpoint(s, entry);
         const bool continue_outcome = !s.negate;
-        const std::size_t inv = tree_.add_fresh(fixed.invariant);
-        const std::size_t body_pre = tree_.add_fresh(fixed.invariant.measure(s.qubit, continue_outcome));
-        const std::size_t exit_pre = tree_.add_fresh(fixed.invariant.measure(s.qubit, s.negate));
-        const std::size_t loop_pre = tree_.add_fresh(tree_.predicates.at(exit_pre) || tree_.predicates.at(body_pre));
+        const std::size_t inv = tree_.add_fresh(fixed.invariant,
+            "loop invariant R = least fixpoint of R := R ∨ S(M_cont R) starting from " + tree_.names.at(pre) +
+            " (" + std::to_string(fixed.iterations) + " growth steps)");
+        const std::size_t body_pre = add_projection(inv, s.qubit, continue_outcome,
+            "continue branch: precondition P = M_cont R of the loop body");
+        const std::size_t exit_pre = add_projection(inv, s.qubit, s.negate,
+            "exit branch: postcondition E = M_exit R of the loop");
+        const std::size_t loop_pre = add_join(exit_pre, body_pre,
+            "R.LP-a precondition L = E ∨ P; it contains the invariant " + tree_.names.at(inv) + " and may be larger");
         Node body = weaken_post(prove_block(s.body, body_pre), loop_pre);
         Node loop;
         loop.rule = "R.LP-a";

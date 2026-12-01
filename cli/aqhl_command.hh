@@ -22,6 +22,7 @@
 struct AqhlCommand {
     std::string pre_path{}, circuit_path{}, post_path{};
     bool proof_tree = false;
+    bool no_prune = false;
     std::size_t max_generators = 8;
     std::size_t max_iterations = 64;
     AUTOQ::Span::Limits limits{};
@@ -33,6 +34,7 @@ struct AqhlCommand {
         command->add_option("circuit.qasm", circuit_path, "the OpenQASM 2.0 or 3.0 circuit file")->required()->type_name("");
         command->add_option("post.hsl", post_path, "the postcondition file")->required()->type_name("");
         command->add_flag("--proof-tree", proof_tree, "Print the proof tree and the generating set of every predicate.");
+        command->add_flag("--no-prune", no_prune, "Keep linearly dependent generators after measurements and joins.");
         command->add_option("--max-generators", max_generators, "Generators printed per predicate; 0 prints all (default 8)")->check(CLI::NonNegativeNumber);
         command->add_option("--max-loop-iterations", max_iterations, "Fixpoint iterations per while loop (default 64)")->check(CLI::NonNegativeNumber);
         command->add_option("--max-runs", limits.runs, "Run limit applied separately to A and B; 0 disables")->check(CLI::NonNegativeNumber);
@@ -70,10 +72,11 @@ struct AqhlCommand {
         AUTOQ::AQHL::Config config;
         config.limits = limits;
         config.max_iterations = max_iterations;
+        config.prune = !no_prune;
         AUTOQ::AQHL::Prover prover(tree, re, perm, start_aut.qubitNum, config);
-        const std::size_t entry = tree.add_fresh(start_aut);
+        const std::size_t entry = tree.add_fresh(start_aut, "precondition (from the pre file)");
         AUTOQ::AQHL::Node core = prover.prove_block(program, entry);
-        const std::size_t post_index = tree.add(spec_aut, "Q");
+        const std::size_t post_index = tree.add(spec_aut, "Q", "postcondition (from the post file)");
 
         std::vector<AUTOQ::AQHL::Obligation> obligations;
         if (start_aut.qubitNum != spec_aut.qubitNum) {

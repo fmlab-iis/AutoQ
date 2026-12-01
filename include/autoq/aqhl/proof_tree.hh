@@ -35,15 +35,17 @@ struct Node {
 struct ProofTree {
     std::vector<Aut> predicates;
     std::vector<std::string> names;
+    std::vector<std::string> origins;  // where each predicate comes from
     Node root;
     std::size_t counter = 0;
-    std::size_t add(const Aut& aut, const std::string& name) {
+    std::size_t add(const Aut& aut, const std::string& name, const std::string& origin = "") {
         predicates.push_back(aut);
         names.push_back(name);
+        origins.push_back(origin);
         return predicates.size() - 1;
     }
-    std::size_t add_fresh(const Aut& aut) {
-        return add(aut, "A" + std::to_string(counter++));
+    std::size_t add_fresh(const Aut& aut, const std::string& origin = "") {
+        return add(aut, "A" + std::to_string(counter++), origin);
     }
 };
 
@@ -169,12 +171,13 @@ inline std::vector<std::string> generators(const Aut& aut) {
 
 inline void print_predicates(std::ostream& os, const ProofTree& t, std::size_t max_generators) {
     for (std::size_t i = 0; i < t.predicates.size(); ++i) {
+        const std::string note = t.origins[i].empty() ? std::string() : "   -- " + t.origins[i];
         const auto gens = generators(t.predicates[i]);
         if (gens.empty()) {
-            os << t.names[i] << " = {}" << std::endl;
+            os << t.names[i] << " = {}" << note << std::endl;
             continue;
         }
-        os << t.names[i] << " = {" << std::endl;
+        os << t.names[i] << " = {" << note << std::endl;
         const std::size_t shown =
             (max_generators == 0 || gens.size() <= max_generators) ? gens.size() : max_generators;
         for (std::size_t j = 0; j < shown; ++j)

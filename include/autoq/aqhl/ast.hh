@@ -197,7 +197,7 @@ private:
         s.kind = StmtKind::If;
         s.qubit = g.qubit;
         s.negate = negate;
-        s.display = "if (" + expr + ")";
+        s.display = "if (" + expr + ") {...}";
         s.text = s.display;
         s.then_block = parse_block();
         require_no_trailing();
@@ -225,7 +225,7 @@ private:
         s.kind = StmtKind::While;
         s.qubit = g.qubit;
         s.negate = negate;
-        s.display = "while (" + expr + ")";
+        s.display = "while (" + expr + ") {...}";
         s.text = s.display;
         trailing_.reset();
         s.body = parse_block();

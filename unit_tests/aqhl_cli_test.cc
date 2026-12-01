@@ -111,6 +111,10 @@ for int i in [0:1] {
 std::string bench(const std::string& name, const std::string& file) {
     return std::string(AUTOQ_SOURCE_DIR) + "/benchmarks/all/control_mini/" + name + "/" + file;
 }
+std::string bench_args(const std::string& name) {
+    return quote(bench(name, "pre.hsl")) + " " + quote(bench(name, "circuit.qasm")) + " " +
+           quote(bench(name, "post.hsl"));
+}
 bool contains(const std::string& text, const std::string& needle) {
     return text.find(needle) != std::string::npos;
 }
@@ -133,6 +137,7 @@ BOOST_AUTO_TEST_CASE(valid_triple) {
     BOOST_CHECK(contains(tree.second, "R.Or"));
     BOOST_CHECK(contains(tree.second, "A0 = "));
     BOOST_CHECK(contains(tree.second, "Q = "));
+    BOOST_CHECK(contains(tree.second, "after x q[0]"));
     BOOST_CHECK(contains(tree.second, "Result: VALID"));
 }
 // The wrong postcondition must be reported as INVALID with exit code 2.
@@ -151,27 +156,42 @@ BOOST_AUTO_TEST_CASE(help_mentions_proof_tree) {
     auto r = f.run("aqhl --help");
     BOOST_CHECK_MESSAGE(r.first == 0, r.second);
     BOOST_CHECK(contains(r.second, "--proof-tree"));
+    BOOST_CHECK(contains(r.second, "--no-prune"));
 }
 // benchmarks/all/control_mini/if-else: h; cx; measure; if (!o) x. Hand check: the
 // two branches give span{|10>,|11>}, which is the postcondition.
 BOOST_AUTO_TEST_CASE(control_mini_if_else_benchmark) {
     Files f;
-    const auto args = quote(bench("if-else", "pre.hsl")) + " " + quote(bench("if-else", "circuit.qasm")) +
-                      " " + quote(bench("if-else", "post.hsl"));
-    auto r = f.run("aqhl " + args + " --proof-tree");
+    auto r = f.run("aqhl " + bench_args("if-else") + " --proof-tree");
     BOOST_CHECK_MESSAGE(r.first == 0, r.second);
     BOOST_CHECK(contains(r.second, "R.IF-a"));
     BOOST_CHECK(contains(r.second, "Result: VALID"));
 }
+// Every predicate says where it comes from, and the join of the two branch
+// postconditions (generators c|10>, c|11>, -c|10>, -c|11>) has rank 2, so the
+// pruned run reports it while --no-prune does not.
+BOOST_AUTO_TEST_CASE(provenance_and_pruning) {
+    Files f;
+    auto pruned = f.run("aqhl " + bench_args("if-else") + " --proof-tree");
+    BOOST_CHECK_MESSAGE(pruned.first == 0, pruned.second);
+    BOOST_CHECK(contains(pruned.second, "projected onto q[0]"));
+    BOOST_CHECK(contains(pruned.second, "precondition of R.IF-a"));
+    BOOST_CHECK(contains(pruned.second, "common postcondition of both branches"));
+    BOOST_CHECK(contains(pruned.second, "pruned"));
+    auto kept = f.run("aqhl " + bench_args("if-else") + " --proof-tree --no-prune");
+    BOOST_CHECK_MESSAGE(kept.first == 0, kept.second);
+    BOOST_CHECK(!contains(kept.second, "pruned"));
+    BOOST_CHECK(contains(kept.second, "Result: VALID"));
+}
 // benchmarks/all/control_mini/while: the invariant is the entry space itself.
 BOOST_AUTO_TEST_CASE(control_mini_while_benchmark) {
     Files f;
-    const auto args = quote(bench("while", "pre.hsl")) + " " + quote(bench("while", "circuit.qasm")) +
-                      " " + quote(bench("while", "post.hsl"));
-    auto r = f.run("aqhl " + args + " --proof-tree");
+    auto r = f.run("aqhl " + bench_args("while") + " --proof-tree");
     BOOST_CHECK_MESSAGE(r.first == 0, r.second);
     BOOST_CHECK(contains(r.second, "R.LP-a"));
     BOOST_CHECK(contains(r.second, "invariant"));
+    BOOST_CHECK(contains(r.second, "least fixpoint"));
+    BOOST_CHECK(contains(r.second, "R.LP-a precondition"));
     BOOST_CHECK(contains(r.second, "Result: VALID"));
 }
 // Exiting the loop leaves span{|10>,|11>}, which is not inside span{|10>}.
