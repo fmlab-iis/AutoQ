@@ -75,6 +75,18 @@ const std::string kOneQubitSet = R"QASM(Extended Dirac
 const std::string kOneQubitZero = R"QASM(Extended Dirac
 {|0>}
 )QASM";
+const std::string kOneQubitOne = R"QASM(Extended Dirac
+{|1>}
+)QASM";
+const std::string kTwoQubitTop = R"QASM(Extended Dirac
+{|10>, |11>}
+)QASM";
+const std::string kTwoQubitLow = R"QASM(Extended Dirac
+{|00>, |01>}
+)QASM";
+const std::string kTwoQubitZero = R"QASM(Extended Dirac
+{|00>}
+)QASM";
 const std::string kIfElseOwnLine = R"QASM(OPENQASM 3;
 include "stdgates.inc";
 qubit[1] qb;
@@ -107,6 +119,32 @@ qubit[1] qb;
 for int i in [0:1] {
     h qb[0];
 }
+)QASM";
+const std::string kResetOne = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] qb;
+
+reset qb[0];
+)QASM";
+const std::string kResetEntangled = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+h qb[0];
+cx qb[0], qb[1];
+reset qb[0];
+)QASM";
+const std::string kResetRegister = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+reset qb;
+)QASM";
+const std::string kResetHardware = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] qb;
+
+reset $0;
 )QASM";
 std::string bench(const std::string& name, const std::string& file) {
     return std::string(AUTOQ_SOURCE_DIR) + "/benchmarks/all/control_mini/" + name + "/" + file;
@@ -230,4 +268,58 @@ BOOST_AUTO_TEST_CASE(for_is_rejected) {
     auto r = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(post));
     BOOST_CHECK_MESSAGE(r.first == 1, r.second);
     BOOST_CHECK(contains(r.second, "does not support"));
+}
+// reset qb[0] on span{|0>,|1>}: (measure 0) gives |0>, (measure 1 then x) gives |0>.
+BOOST_AUTO_TEST_CASE(reset_single_qubit) {
+    Files f;
+    const auto pre = f.write("pre.hsl", kOneQubitSet);
+    const auto good = f.write("post.hsl", kOneQubitZero);
+    const auto bad = f.write("post_wrong.hsl", kOneQubitOne);
+    const auto circuit = f.write("reset.qasm", kResetOne);
+    auto ok = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(good) + " --proof-tree");
+    BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+    BOOST_CHECK(contains(ok.second, "Ax.In-a"));
+    BOOST_CHECK(contains(ok.second, "(measure 0)"));
+    BOOST_CHECK(contains(ok.second, "Result: VALID"));
+    auto no = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(bad));
+    BOOST_CHECK_MESSAGE(no.first == 2, no.second);
+    BOOST_CHECK(contains(no.second, "Result: INVALID"));
+}
+// h; cx; reset qb[0] on span{|10>,|11>}: before the reset the space is
+// span{|00>-|11>, |01>-|10>}; (measure 0) = span{|00>,|01>} and
+// (measure 1 then x) = span{|01>,|00>}, so the result is span{|00>,|01>}.
+BOOST_AUTO_TEST_CASE(reset_entangled_qubit) {
+    Files f;
+    const auto pre = f.write("pre.hsl", kTwoQubitTop);
+    const auto good = f.write("post.hsl", kTwoQubitLow);
+    const auto bad = f.write("post_wrong.hsl", kTwoQubitZero);
+    const auto circuit = f.write("reset.qasm", kResetEntangled);
+    auto ok = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(good));
+    BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+    BOOST_CHECK(contains(ok.second, "Result: VALID"));
+    auto no = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(bad));
+    BOOST_CHECK_MESSAGE(no.first == 2, no.second);
+    BOOST_CHECK(contains(no.second, "Result: INVALID"));
+}
+// reset qb; resets every qubit of the register: span{|10>,|11>} becomes span{|00>}.
+BOOST_AUTO_TEST_CASE(reset_whole_register) {
+    Files f;
+    const auto pre = f.write("pre.hsl", kTwoQubitTop);
+    const auto post = f.write("post.hsl", kTwoQubitZero);
+    const auto circuit = f.write("reset.qasm", kResetRegister);
+    auto r = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(post) + " --proof-tree");
+    BOOST_CHECK_MESSAGE(r.first == 0, r.second);
+    BOOST_CHECK(contains(r.second, "reset qb[0]"));
+    BOOST_CHECK(contains(r.second, "reset qb[1]"));
+    BOOST_CHECK(contains(r.second, "Result: VALID"));
+}
+// Hardware qubits ($0) are not supported and must be reported, not ignored.
+BOOST_AUTO_TEST_CASE(reset_hardware_qubit_is_rejected) {
+    Files f;
+    const auto pre = f.write("pre.hsl", kOneQubitSet);
+    const auto post = f.write("post.hsl", kOneQubitZero);
+    const auto circuit = f.write("reset.qasm", kResetHardware);
+    auto r = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(post));
+    BOOST_CHECK_MESSAGE(r.first == 1, r.second);
+    BOOST_CHECK(contains(r.second, "Unsupported reset operand"));
 }

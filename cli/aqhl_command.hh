@@ -17,8 +17,9 @@
 #include "autoq/util/qasm_regex.hh"
 
 // aqhl: forward check of {pre} program {post} using span inclusion.
-// Supports gates, if / if-else and while (invariants are computed as fixpoints)
-// over concrete automata. for, gate definitions and reset are not supported yet.
+// Supports gates, reset, if / if-else and while (invariants are computed as
+// fixpoints) over concrete automata. for and gate definitions are not supported
+// yet.
 struct AqhlCommand {
     std::string pre_path{}, circuit_path{}, post_path{};
     bool proof_tree = false;

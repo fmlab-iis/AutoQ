@@ -20,6 +20,9 @@
 //          chain, so the iteration terminates). With P = M_c R, E = M_e R and
 //          L = E v P, the premise {P} S {L} holds because S(P) in R in L, and
 //          R.LP-a gives {L} while {E}; R.Or links pre to L.
+//   reset: Post = (measure 0 A) v x(measure 1 A). Ax.In-a has the precondition
+//          I_q (x) ceil(Post), which equals Post v x(Post) because Post lies in
+//          |0>_q (x) H; R.Or links pre to it.
 // Partial correctness only; no ranking function is computed.
 // After every measure and every join, linearly dependent generators are removed
 // (exactly, see span/prune.hh) unless Config::prune is false. Gates keep
@@ -93,6 +96,13 @@ private:
                 case StmtKind::Gate:
                     a.single_gate_execute(s.text, re_, perm_);
                     break;
+                case StmtKind::Reset: {
+                    Aut zero_part = project(a, s.qubit, false);
+                    Aut one_part = project(a, s.qubit, true);
+                    one_part.X(s.qubit);
+                    a = tidy(zero_part || one_part);
+                    break;
+                }
                 case StmtKind::If: {
                     const bool then_outcome = !s.negate;
                     Aut t = image(s.then_block, project(a, s.qubit, then_outcome));
@@ -155,6 +165,7 @@ private:
     Node prove_stmt(const Stmt& s, std::size_t pre) {
         switch (s.kind) {
             case StmtKind::Gate: return prove_gate(s, pre);
+            case StmtKind::Reset: return prove_reset(s, pre);
             case StmtKind::If: return prove_if(s, pre);
             case StmtKind::While: return prove_while(s, pre);
         }
@@ -166,6 +177,28 @@ private:
         a.single_gate_execute(s.text, re_, perm_);
         const std::size_t post = tree_.add_fresh(a, tree_.names.at(pre) + " after " + s.display);
         return leaf("Ax.UT", s.display, pre, post);
+    }
+
+    // reset q: (measure 0) union (measure 1 followed by x), then Ax.In-a.
+    Node prove_reset(const Stmt& s, std::size_t pre) {
+        const std::string q = "q[" + std::to_string(s.qubit - 1) + "]";
+        const std::size_t zero_part = add_projection(pre, s.qubit, false, s.display + ", component with " + q + "=0");
+        const std::size_t one_part = add_projection(pre, s.qubit, true, s.display + ", component with " + q + "=1");
+        Aut flipped = tree_.predicates.at(one_part);
+        flipped.X(s.qubit);
+        const std::size_t one_flipped = tree_.add_fresh(flipped,
+            tree_.names.at(one_part) + " after x " + q + " (moves the " + q + "=1 component to " + q + "=0)");
+        const std::size_t post = add_join(zero_part, one_flipped,
+            "postcondition of " + s.display + ": (measure 0) ∪ (measure 1 then x)");
+        Aut shifted = tree_.predicates.at(post);
+        shifted.X(s.qubit);
+        const std::size_t post_flipped = tree_.add_fresh(shifted, tree_.names.at(post) + " after x " + q);
+        const std::size_t axiom_pre = add_join(post, post_flipped,
+            "precondition of Ax.In-a: I_q ⊗ ⌈post⌉ = post ∨ x(post)");
+        Node node = leaf("Ax.In-a", s.display, axiom_pre, post);
+        std::vector<Obligation> obligations;
+        obligations.push_back(include(pre, axiom_pre));
+        return order(std::move(node), pre, post, std::move(obligations));
     }
 
     Node prove_if(const Stmt& s, std::size_t pre) {

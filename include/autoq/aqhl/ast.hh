@@ -12,21 +12,23 @@
 #include "autoq/error.hh"
 #include "autoq/util/string.hh"
 
-// Structured program for aqhl. Supported: gate lines, 'var = measure q[i];'
-// immediately followed by if / if-else / while (as in the control_mini
-// benchmarks). The guard measurement is repeated as the last line of every
-// while body, exactly as AutoQ's execute requires; it is removed from the body
-// here and becomes part of the While statement.
+// Structured program for aqhl. Supported: gate lines, 'reset q[i];' and
+// 'reset q;' (OpenQASM 3 resetStatement; a whole-register reset is expanded into
+// one reset per qubit), and 'var = measure q[i];' immediately followed by
+// if / if-else / while (as in the control_mini benchmarks). The guard
+// measurement is repeated as the last line of every while body, exactly as
+// AutoQ's execute requires; it is removed from the body here and becomes part
+// of the While statement.
 namespace AUTOQ::AQHL {
 struct Stmt;
 using Block = std::vector<Stmt>;
-enum class StmtKind { Gate, If, While };
+enum class StmtKind { Gate, If, While, Reset };
 
 struct Stmt {
     StmtKind kind = StmtKind::Gate;
     std::string text;     // gate line as written (single_gate_execute needs the ';')
     std::string display;  // text shown in proof trees
-    int qubit = 0;        // 1-based position of the guard qubit
+    int qubit = 0;        // 1-based position of the guard qubit or the reset qubit
     bool negate = false;  // guard written as (!var)
     Block then_block;
     Block else_block;
@@ -64,7 +66,8 @@ class Parser {
 public:
     Parser(std::vector<std::string> lines, int qubits)
         : lines_(std::move(lines)), pos_(0), qubits_(qubits), pending_(), trailing_(),
-          digit_(R"QRE(\d+)QRE"), measure_(R"QRE(([^ ]+) *= *measure.*\[(\d+)\])QRE") {}
+          digit_(R"QRE(\d+)QRE"), measure_(R"QRE(([^ ]+) *= *measure.*\[(\d+)\])QRE"),
+          reset_(R"QRE(reset\s+([A-Za-z_]\w*)\s*(\[\s*(\d+)\s*\])?\s*;)QRE") {}
 
     Block parse_program() {
         Block block = parse_block();
@@ -88,6 +91,7 @@ private:
     std::optional<std::string> trailing_;
     std::regex digit_;
     std::regex measure_;
+    std::regex reset_;
 
     Block parse_block() {
         Block block;
@@ -119,9 +123,12 @@ private:
                 block.push_back(parse_while());
                 continue;
             }
+            if (detail::starts_with(line, "reset")) {
+                parse_reset(block);
+                continue;
+            }
             if (detail::starts_with(line, "for ") || detail::starts_with(line, "for(") ||
-                detail::starts_with(line, "gate ") || detail::starts_with(line, "reset") ||
-                detail::starts_with(line, "else"))
+                detail::starts_with(line, "gate ") || detail::starts_with(line, "else"))
                 THROW_AUTOQ_ERROR("aqhl does not support this line yet: " + line);
             if (pending_) THROW_AUTOQ_ERROR("A measurement must be followed by if or while: " + line);
             Stmt s;
@@ -138,6 +145,33 @@ private:
             pending_.reset();
         }
         return block;
+    }
+
+    // reset name[i];  or  reset name;  (the latter resets every qubit).
+    void parse_reset(Block& block) {
+        const std::string line = lines_[pos_];
+        if (pending_) THROW_AUTOQ_ERROR("A measurement must be followed by if or while: " + line);
+        std::smatch m;
+        if (!std::regex_match(line, m, reset_))
+            THROW_AUTOQ_ERROR("Unsupported reset operand (expected reset name[i]; or reset name;): " + line);
+        const std::string name = m.str(1);
+        std::vector<int> targets;
+        if (m[2].matched) {
+            const int index = std::stoi(m.str(3));
+            if (index >= qubits_) THROW_AUTOQ_ERROR("Reset qubit index is out of range: " + line);
+            targets.push_back(index);
+        } else {
+            for (int i = 0; i < qubits_; ++i) targets.push_back(i);
+        }
+        for (const int index : targets) {
+            Stmt s;
+            s.kind = StmtKind::Reset;
+            s.qubit = 1 + index;
+            s.text = line;
+            s.display = "reset " + name + "[" + std::to_string(index) + "]";
+            block.push_back(std::move(s));
+        }
+        ++pos_;
     }
 
     void parse_measure() {
@@ -240,7 +274,7 @@ private:
 inline std::size_t count_gates(const Block& block) {
     std::size_t n = 0;
     for (const Stmt& s : block) {
-        if (s.kind == StmtKind::Gate) ++n;
+        if (s.kind == StmtKind::Gate || s.kind == StmtKind::Reset) ++n;
         else n += count_gates(s.then_block) + count_gates(s.else_block) + count_gates(s.body);
     }
     return n;
