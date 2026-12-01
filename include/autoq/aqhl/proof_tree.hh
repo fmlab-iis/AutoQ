@@ -3,7 +3,6 @@
 
 #include <cstddef>
 #include <iostream>
-#include <optional>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -11,9 +10,10 @@
 #include "autoq/aut_description.hh"
 #include "autoq/span/inclusion.hh"
 
-// Forward proof trees for straight-line circuits over concrete automata.
-// The rule names (Ax.UT, R.SC, R.Or) are labels only; they have not been
-// checked against the aQHL paper.
+// Forward proof trees over concrete automata. Rule names follow Zhou, Yu and
+// Ying, An Applied Quantum Hoare Logic (PLDI 2019): Ax.Sk, Ax.UT, R.SC, R.IF-a,
+// R.LP-a and R.Or. R.Or is the Loewner-order rule; for projections it is
+// subspace inclusion, which is checked here with span inclusion.
 namespace AUTOQ::AQHL {
 using Aut = AUTOQ::ConcreteAutomata;
 
@@ -25,20 +25,25 @@ struct Obligation {
 struct Node {
     std::string rule{};
     std::string program{};
+    std::string note{};
     std::size_t pre = 0;
     std::size_t post = 0;
     std::vector<Node> premises;
-    std::optional<Obligation> obligation{};
+    std::vector<Obligation> obligations;
 };
 
 struct ProofTree {
     std::vector<Aut> predicates;
     std::vector<std::string> names;
     Node root;
+    std::size_t counter = 0;
     std::size_t add(const Aut& aut, const std::string& name) {
         predicates.push_back(aut);
         names.push_back(name);
         return predicates.size() - 1;
+    }
+    std::size_t add_fresh(const Aut& aut) {
+        return add(aut, "A" + std::to_string(counter++));
     }
 };
 
@@ -66,21 +71,23 @@ inline Node sequence(Node left, Node right) {
     return n;
 }
 
-inline Node consequence(Node body, std::size_t post, Obligation obligation) {
+// R.Or: strengthen the precondition and/or weaken the postcondition of body.
+inline Node order(Node body, std::size_t pre, std::size_t post,
+                  std::vector<Obligation> obligations) {
     Node n;
     n.rule = "R.Or";
     n.program = body.program;
-    n.pre = body.pre;
+    n.pre = pre;
     n.post = post;
-    n.obligation = std::move(obligation);
+    n.obligations = std::move(obligations);
     n.premises.push_back(std::move(body));
     return n;
 }
 
 namespace detail {
 inline void scan(const Node& n, bool& invalid, bool& limit, bool& unsupported) {
-    if (n.obligation) {
-        switch (n.obligation->result.outcome) {
+    for (const auto& ob : n.obligations) {
+        switch (ob.result.outcome) {
             case AUTOQ::Span::Outcome::Included: break;
             case AUTOQ::Span::Outcome::NotIncluded: invalid = true; break;
             case AUTOQ::Span::Outcome::ResourceLimit: limit = true; break;
@@ -107,11 +114,10 @@ inline std::string label(const ProofTree& t, const Node& n) {
     std::ostringstream o;
     o << n.rule << "  {" << t.names.at(n.pre) << "} " << abbreviate(n.program, 64)
       << " {" << t.names.at(n.post) << "}";
-    if (n.obligation) {
-        const auto outcome = n.obligation->result.outcome;
-        o << "  [" << n.obligation->text << ": " << AUTOQ::Span::to_string(outcome)
-          << " " << mark(outcome) << "]";
-    }
+    if (!n.note.empty()) o << "  (" << n.note << ")";
+    for (const auto& ob : n.obligations)
+        o << "  [" << ob.text << ": " << AUTOQ::Span::to_string(ob.result.outcome)
+          << " " << mark(ob.result.outcome) << "]";
     return o.str();
 }
 
@@ -212,9 +218,10 @@ inline int exit_code(Verdict v) {
 }
 
 inline void print_failures(std::ostream& os, const Node& n) {
-    if (n.obligation && n.obligation->result.outcome != AUTOQ::Span::Outcome::Included) {
-        const auto& r = n.obligation->result;
-        os << "Obligation not discharged (" << n.rule << ", " << n.obligation->text
+    for (const auto& ob : n.obligations) {
+        if (ob.result.outcome == AUTOQ::Span::Outcome::Included) continue;
+        const auto& r = ob.result;
+        os << "Obligation not discharged (" << n.rule << ", " << ob.text
            << "): " << AUTOQ::Span::to_string(r.outcome);
         if (!r.message.empty()) os << " - " << r.message;
         os << std::endl;

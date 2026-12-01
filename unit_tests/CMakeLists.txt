@@ -29,6 +29,11 @@ foreach (TEST ${TESTS})
 		add_dependencies(${TEST} autoq)
 	endif()
 
+	if (${TEST} STREQUAL "aqhl_cli_test")
+		target_compile_definitions(${TEST} PRIVATE
+			AUTOQ_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+	endif()
+
 	add_test(${TEST} ${CMAKE_CURRENT_BINARY_DIR}/${TEST})
 endforeach(TEST)
 

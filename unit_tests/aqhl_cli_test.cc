@@ -13,6 +13,9 @@
 #ifndef AUTOQ_CLI_PATH
 #define AUTOQ_CLI_PATH "autoq"
 #endif
+#ifndef AUTOQ_SOURCE_DIR
+#define AUTOQ_SOURCE_DIR "."
+#endif
 namespace {
 std::string quote(const std::string& s) {
     const std::string q(1, static_cast<char>(39));
@@ -45,27 +48,69 @@ struct Files {
         return {status != -1 && WIFEXITED(status) ? WEXITSTATUS(status) : -1, text};
     }
 };
-const std::string kPre = R"(Constants
+const std::string kPre = R"QASM(Constants
 c1 := 1
 Extended Dirac
 {c1 |00>}
-)";
-const std::string kPostRight = R"(Constants
+)QASM";
+const std::string kPostRight = R"QASM(Constants
 c1 := 1
 Extended Dirac
 {c1 |11>}
-)";
-const std::string kPostWrong = R"(Constants
+)QASM";
+const std::string kPostWrong = R"QASM(Constants
 c1 := 1
 Extended Dirac
 {c1 |10>}
-)";
-const std::string kCircuit = R"(OPENQASM 2.0;
+)QASM";
+const std::string kCircuit = R"QASM(OPENQASM 2.0;
 include "qelib1.inc";
 qreg q[2];
 x q[0];
 cx q[0], q[1];
-)";
+)QASM";
+const std::string kOneQubitSet = R"QASM(Extended Dirac
+{|0>, |1>}
+)QASM";
+const std::string kOneQubitZero = R"QASM(Extended Dirac
+{|0>}
+)QASM";
+const std::string kIfElseOwnLine = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] qb;
+bit[1] outcome;
+
+outcome[0] = measure qb[0];
+if (outcome[0]) {
+    x qb[0];
+}
+else {
+    x qb[0];
+}
+)QASM";
+const std::string kIfElseSameLine = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] qb;
+bit[1] outcome;
+
+outcome[0] = measure qb[0];
+if (outcome[0]) {
+    x qb[0];
+} else {
+    x qb[0];
+}
+)QASM";
+const std::string kForLoop = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] qb;
+
+for int i in [0:1] {
+    h qb[0];
+}
+)QASM";
+std::string bench(const std::string& name, const std::string& file) {
+    return std::string(AUTOQ_SOURCE_DIR) + "/benchmarks/all/control_mini/" + name + "/" + file;
+}
 bool contains(const std::string& text, const std::string& needle) {
     return text.find(needle) != std::string::npos;
 }
@@ -106,4 +151,63 @@ BOOST_AUTO_TEST_CASE(help_mentions_proof_tree) {
     auto r = f.run("aqhl --help");
     BOOST_CHECK_MESSAGE(r.first == 0, r.second);
     BOOST_CHECK(contains(r.second, "--proof-tree"));
+}
+// benchmarks/all/control_mini/if-else: h; cx; measure; if (!o) x. Hand check: the
+// two branches give span{|10>,|11>}, which is the postcondition.
+BOOST_AUTO_TEST_CASE(control_mini_if_else_benchmark) {
+    Files f;
+    const auto args = quote(bench("if-else", "pre.hsl")) + " " + quote(bench("if-else", "circuit.qasm")) +
+                      " " + quote(bench("if-else", "post.hsl"));
+    auto r = f.run("aqhl " + args + " --proof-tree");
+    BOOST_CHECK_MESSAGE(r.first == 0, r.second);
+    BOOST_CHECK(contains(r.second, "R.IF-a"));
+    BOOST_CHECK(contains(r.second, "Result: VALID"));
+}
+// benchmarks/all/control_mini/while: the invariant is the entry space itself.
+BOOST_AUTO_TEST_CASE(control_mini_while_benchmark) {
+    Files f;
+    const auto args = quote(bench("while", "pre.hsl")) + " " + quote(bench("while", "circuit.qasm")) +
+                      " " + quote(bench("while", "post.hsl"));
+    auto r = f.run("aqhl " + args + " --proof-tree");
+    BOOST_CHECK_MESSAGE(r.first == 0, r.second);
+    BOOST_CHECK(contains(r.second, "R.LP-a"));
+    BOOST_CHECK(contains(r.second, "invariant"));
+    BOOST_CHECK(contains(r.second, "Result: VALID"));
+}
+// Exiting the loop leaves span{|10>,|11>}, which is not inside span{|10>}.
+BOOST_AUTO_TEST_CASE(control_mini_while_wrong_post) {
+    Files f;
+    const auto wrong = f.write("post_wrong.hsl", kOneQubitZero.substr(0, 0) + "Extended Dirac\n{|10>}\n");
+    const auto args = quote(bench("while", "pre.hsl")) + " " + quote(bench("while", "circuit.qasm")) +
+                      " " + quote(wrong);
+    auto r = f.run("aqhl " + args);
+    BOOST_CHECK_MESSAGE(r.first == 2, r.second);
+    BOOST_CHECK(contains(r.second, "Result: INVALID"));
+}
+// Both else layouts; the branches map |1> to |0> and |0> to |1>.
+BOOST_AUTO_TEST_CASE(if_else_layouts) {
+    Files f;
+    const auto pre = f.write("pre.hsl", kOneQubitSet);
+    const auto good = f.write("post.hsl", kOneQubitSet);
+    const auto bad = f.write("post_wrong.hsl", kOneQubitZero);
+    const auto own = f.write("own.qasm", kIfElseOwnLine);
+    const auto same = f.write("same.qasm", kIfElseSameLine);
+    for (const auto& circuit : {own, same}) {
+        auto ok = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(good));
+        BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+        BOOST_CHECK(contains(ok.second, "Result: VALID"));
+        auto no = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(bad));
+        BOOST_CHECK_MESSAGE(no.first == 2, no.second);
+        BOOST_CHECK(contains(no.second, "Result: INVALID"));
+    }
+}
+// for is rejected with an error, not silently mishandled.
+BOOST_AUTO_TEST_CASE(for_is_rejected) {
+    Files f;
+    const auto pre = f.write("pre.hsl", kOneQubitSet);
+    const auto post = f.write("post.hsl", kOneQubitSet);
+    const auto circuit = f.write("for.qasm", kForLoop);
+    auto r = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(post));
+    BOOST_CHECK_MESSAGE(r.first == 1, r.second);
+    BOOST_CHECK(contains(r.second, "does not support"));
 }
