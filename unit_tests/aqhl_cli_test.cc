@@ -354,6 +354,36 @@ qubit[2] qb;
 
 cry(pi) qb[0];
 )QASM";
+const std::string kWhileNoComment = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+bit[2] outcome;
+
+h qb[0];
+cx qb[0], qb[1];
+outcome[0] = measure qb[0];
+while (!outcome[0]) {
+    x qb[0];
+    h qb[0];
+    cx qb[0], qb[1];
+    outcome[0] = measure qb[0];
+}
+)QASM";
+const std::string kWhileMissingInvariant = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+bit[2] outcome;
+
+h qb[0];
+cx qb[0], qb[1];
+outcome[0] = measure qb[0];
+while (!outcome[0]) { // missing_invariant.hsl
+    x qb[0];
+    h qb[0];
+    cx qb[0], qb[1];
+    outcome[0] = measure qb[0];
+}
+)QASM";
 std::string bench(const std::string& name, const std::string& file) {
     return std::string(AUTOQ_SOURCE_DIR) + "/benchmarks/all/control_mini/" + name + "/" + file;
 }
@@ -454,6 +484,27 @@ BOOST_AUTO_TEST_CASE(control_mini_while_wrong_post) {
     auto r = f.run("aqhl " + args);
     BOOST_CHECK_MESSAGE(r.first == 2, r.second);
     BOOST_CHECK(contains(r.second, "Result: INVALID"));
+}
+// aqhl computes loop invariants itself, so a while line needs no "// file.hsl"
+// comment, and a comment naming a file that does not exist is ignored. The
+// circuit is the control_mini/while one with those comments changed; the wrong
+// postcondition must still be rejected.
+BOOST_AUTO_TEST_CASE(while_needs_no_invariant_comment) {
+    Files f;
+    const auto pre = quote(bench("while", "pre.hsl"));
+    const auto post = quote(bench("while", "post.hsl"));
+    const auto wrong = f.write("post_wrong.hsl", "Extended Dirac\n{|10>}\n");
+    int index = 0;
+    for (const auto* text : {&kWhileNoComment, &kWhileMissingInvariant}) {
+        const auto circuit = f.write("while" + std::to_string(index++) + ".qasm", *text);
+        auto ok = f.run("aqhl " + pre + " " + quote(circuit) + " " + post + " --proof-tree");
+        BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+        BOOST_CHECK(contains(ok.second, "R.LP-a"));
+        BOOST_CHECK(contains(ok.second, "Result: VALID"));
+        auto no = f.run("aqhl " + pre + " " + quote(circuit) + " " + quote(wrong));
+        BOOST_CHECK_MESSAGE(no.first == 2, no.second);
+        BOOST_CHECK(contains(no.second, "Result: INVALID"));
+    }
 }
 // Both else layouts; the branches map |1> to |0> and |0> to |1>.
 BOOST_AUTO_TEST_CASE(if_else_layouts) {

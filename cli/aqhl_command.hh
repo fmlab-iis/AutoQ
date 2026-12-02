@@ -55,8 +55,11 @@ struct AqhlCommand {
         if (!std::holds_alternative<AUTOQ::ConcreteAutomata>(pre_variant) ||
             !std::holds_alternative<AUTOQ::ConcreteAutomata>(post_variant))
             THROW_AUTOQ_ERROR("aqhl supports only concrete pre/post automata.");
+        // Loop invariants are computed as fixpoints, so the circuit is not passed
+        // to ReadTwoAutomata: it would scan every while line for a trailing
+        // "// invariant.hsl" comment, which aqhl neither needs nor requires.
         auto [aut_vec, qubit_permutation] =
-            AUTOQ::Parsing::TimbukParser<AUTOQ::Symbol::Concrete>::ReadTwoAutomata(pre_path, post_path, circuit_path);
+            AUTOQ::Parsing::TimbukParser<AUTOQ::Symbol::Concrete>::ReadTwoAutomata(pre_path, post_path, "");
         const AUTOQ::ConcreteAutomata start_aut = aut_vec.at(0);
         const AUTOQ::ConcreteAutomata spec_aut = aut_vec.at(1);
         std::vector<int> perm = qubit_permutation;
