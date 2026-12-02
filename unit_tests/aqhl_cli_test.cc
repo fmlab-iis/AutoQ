@@ -87,6 +87,30 @@ const std::string kTwoQubitLow = R"QASM(Extended Dirac
 const std::string kTwoQubitZero = R"QASM(Extended Dirac
 {|00>}
 )QASM";
+const std::string kTwoQubitZeroOne = R"QASM(Extended Dirac
+{|01>}
+)QASM";
+const std::string kTwoQubitOneZero = R"QASM(Extended Dirac
+{|10>}
+)QASM";
+const std::string kTwoQubitOneOne = R"QASM(Extended Dirac
+{|11>}
+)QASM";
+const std::string kTwoQubitBell = R"QASM(Extended Dirac
+{|00>, |11>}
+)QASM";
+const std::string kTwoQubitBellWrong = R"QASM(Extended Dirac
+{|00>, |10>}
+)QASM";
+const std::string kThreeQubitZero = R"QASM(Extended Dirac
+{|000>}
+)QASM";
+const std::string kThreeQubitLast = R"QASM(Extended Dirac
+{|001>}
+)QASM";
+const std::string kThreeQubitAll = R"QASM(Extended Dirac
+{|111>}
+)QASM";
 const std::string kIfElseOwnLine = R"QASM(OPENQASM 3;
 include "stdgates.inc";
 qubit[1] qb;
@@ -146,6 +170,78 @@ qubit[1] qb;
 
 reset $0;
 )QASM";
+const std::string kRegsX = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] p;
+qubit[1] q;
+
+x q[0];
+)QASM";
+const std::string kRegsCx = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] p;
+qubit[1] q;
+
+x p[0];
+cx p[0], q[0];
+)QASM";
+const std::string kRegsResetP = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] p;
+qubit[1] q;
+
+x p[0];
+x q[0];
+reset p;
+)QASM";
+const std::string kRegsWideResetP = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] p;
+qubit[1] q;
+
+x p[0];
+x p[1];
+x q[0];
+reset p;
+)QASM";
+const std::string kRegsMeasure = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] p;
+qubit[1] q;
+bit[1] outcome;
+
+outcome[0] = measure q[0];
+if (outcome[0]) {
+    x p[0];
+}
+)QASM";
+const std::string kRegsUnknown = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] p;
+qubit[1] q;
+
+h r[0];
+)QASM";
+const std::string kRegsRange = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] p;
+qubit[1] q;
+
+x p[1];
+)QASM";
+const std::string kRegsTooFew = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] p;
+
+x p[0];
+)QASM";
+const std::string kRegsTwice = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] p;
+qubit[1] p;
+
+x p[0];
+)QASM";
 std::string bench(const std::string& name, const std::string& file) {
     return std::string(AUTOQ_SOURCE_DIR) + "/benchmarks/all/control_mini/" + name + "/" + file;
 }
@@ -155,6 +251,11 @@ std::string bench_args(const std::string& name) {
 }
 bool contains(const std::string& text, const std::string& needle) {
     return text.find(needle) != std::string::npos;
+}
+std::pair<int, std::string> check(const Files& f, const std::string& pre, const std::string& circuit,
+                                  const std::string& post, const std::string& extra = "") {
+    return f.run("aqhl " + quote(f.write("pre.hsl", pre)) + " " + quote(f.write("circuit.qasm", circuit)) +
+                 " " + quote(f.write("post.hsl", post)) + extra);
 }
 }
 // x q[0]; cx q[0],q[1] maps |00> to |11>. The tree is printed only on request.
@@ -322,4 +423,75 @@ BOOST_AUTO_TEST_CASE(reset_hardware_qubit_is_rejected) {
     auto r = f.run("aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(post));
     BOOST_CHECK_MESSAGE(r.first == 1, r.second);
     BOOST_CHECK(contains(r.second, "Unsupported reset operand"));
+}
+// qubit[1] p; qubit[1] q; flattens to p[0]=0, q[0]=1, so x q[0] turns |00> into |01>.
+BOOST_AUTO_TEST_CASE(multi_register_gate_position) {
+    Files f;
+    auto ok = check(f, kTwoQubitZero, kRegsX, kTwoQubitZeroOne);
+    BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+    BOOST_CHECK(contains(ok.second, "Result: VALID"));
+    auto no = check(f, kTwoQubitZero, kRegsX, kTwoQubitOneZero);
+    BOOST_CHECK_MESSAGE(no.first == 2, no.second);
+    BOOST_CHECK(contains(no.second, "Result: INVALID"));
+}
+// Both operands of cx p[0], q[0] are rewritten; the proof tree keeps the original text.
+BOOST_AUTO_TEST_CASE(multi_register_two_qubit_gate) {
+    Files f;
+    auto ok = check(f, kTwoQubitZero, kRegsCx, kTwoQubitOneOne, " --proof-tree");
+    BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+    BOOST_CHECK(contains(ok.second, "cx p[0], q[0]"));
+    BOOST_CHECK(contains(ok.second, "Result: VALID"));
+    auto no = check(f, kTwoQubitZero, kRegsCx, kTwoQubitOneZero);
+    BOOST_CHECK_MESSAGE(no.first == 2, no.second);
+    BOOST_CHECK(contains(no.second, "Result: INVALID"));
+}
+// reset p; touches only register p: |11> becomes |01>.
+BOOST_AUTO_TEST_CASE(multi_register_reset_one_register) {
+    Files f;
+    auto ok = check(f, kTwoQubitZero, kRegsResetP, kTwoQubitZeroOne, " --proof-tree");
+    BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+    BOOST_CHECK(contains(ok.second, "reset p[0]"));
+    BOOST_CHECK(!contains(ok.second, "reset q[0]"));
+    BOOST_CHECK(contains(ok.second, "Result: VALID"));
+    auto no = check(f, kTwoQubitZero, kRegsResetP, kTwoQubitOneOne);
+    BOOST_CHECK_MESSAGE(no.first == 2, no.second);
+    BOOST_CHECK(contains(no.second, "Result: INVALID"));
+}
+// qubit[2] p; qubit[1] q; reset p; resets p[0], p[1] and keeps q: |111> becomes |001>.
+BOOST_AUTO_TEST_CASE(multi_register_reset_wide_register) {
+    Files f;
+    auto ok = check(f, kThreeQubitZero, kRegsWideResetP, kThreeQubitLast, " --proof-tree");
+    BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+    BOOST_CHECK(contains(ok.second, "reset p[0]"));
+    BOOST_CHECK(contains(ok.second, "reset p[1]"));
+    BOOST_CHECK(contains(ok.second, "Result: VALID"));
+    auto no = check(f, kThreeQubitZero, kRegsWideResetP, kThreeQubitAll);
+    BOOST_CHECK_MESSAGE(no.first == 2, no.second);
+    BOOST_CHECK(contains(no.second, "Result: INVALID"));
+}
+// Measuring q[0] and flipping p[0] on outcome 1: span{|00>,|01>} becomes span{|00>,|11>}.
+BOOST_AUTO_TEST_CASE(multi_register_measure_and_if) {
+    Files f;
+    auto ok = check(f, kTwoQubitLow, kRegsMeasure, kTwoQubitBell);
+    BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+    BOOST_CHECK(contains(ok.second, "Result: VALID"));
+    auto no = check(f, kTwoQubitLow, kRegsMeasure, kTwoQubitBellWrong);
+    BOOST_CHECK_MESSAGE(no.first == 2, no.second);
+    BOOST_CHECK(contains(no.second, "Result: INVALID"));
+}
+// Bad register uses are errors (exit code 1), never silently mapped by digits.
+BOOST_AUTO_TEST_CASE(multi_register_errors) {
+    Files f;
+    auto unknown = check(f, kTwoQubitZero, kRegsUnknown, kTwoQubitZero);
+    BOOST_CHECK_MESSAGE(unknown.first == 1, unknown.second);
+    BOOST_CHECK(contains(unknown.second, "Unknown quantum register"));
+    auto range = check(f, kTwoQubitZero, kRegsRange, kTwoQubitZero);
+    BOOST_CHECK_MESSAGE(range.first == 1, range.second);
+    BOOST_CHECK(contains(range.second, "out of range"));
+    auto few = check(f, kTwoQubitZero, kRegsTooFew, kTwoQubitZero);
+    BOOST_CHECK_MESSAGE(few.first == 1, few.second);
+    BOOST_CHECK(contains(few.second, "differs from the precondition"));
+    auto twice = check(f, kTwoQubitZero, kRegsTwice, kTwoQubitZero);
+    BOOST_CHECK_MESSAGE(twice.first == 1, twice.second);
+    BOOST_CHECK(contains(twice.second, "declared twice"));
 }
