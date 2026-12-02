@@ -242,6 +242,118 @@ qubit[1] p;
 
 x p[0];
 )QASM";
+const std::string kCryThird = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+x qb[0];
+cry(pi/3) qb[0], qb[1];
+cry(pi/3) qb[0], qb[1];
+cry(pi/3) qb[0], qb[1];
+)QASM";
+const std::string kCryTwice = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+x qb[0];
+cry(pi/3) qb[0], qb[1];
+cry(pi/3) qb[0], qb[1];
+)QASM";
+const std::string kCryPi = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+x qb[0];
+cry(pi) qb[0], qb[1];
+)QASM";
+const std::string kCtrlX = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+x qb[0];
+ctrl @ x qb[0], qb[1];
+)QASM";
+const std::string kCtrlRxPi = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+x qb[0];
+ctrl @ rx(pi) qb[0], qb[1];
+)QASM";
+const std::string kCrxIdle = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+crx(pi/2) qb[0], qb[1];
+)QASM";
+const std::string kCrxActive = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+x qb[0];
+crx(pi/2) qb[0], qb[1];
+)QASM";
+const std::string kCpPi = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+x qb[0];
+h qb[1];
+cp(pi) qb[0], qb[1];
+h qb[1];
+)QASM";
+const std::string kCpHalfPi = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+x qb[0];
+h qb[1];
+cp(pi/2) qb[0], qb[1];
+h qb[1];
+)QASM";
+const std::string kPhasePi = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] qb;
+
+h qb[0];
+p(pi) qb[0];
+h qb[0];
+)QASM";
+const std::string kPhaseQuarterFour = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[1] qb;
+
+h qb[0];
+p(pi/4) qb[0];
+p(pi/4) qb[0];
+p(pi/4) qb[0];
+p(pi/4) qb[0];
+h qb[0];
+)QASM";
+const std::string kBadAngle = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+cry(pi/5) qb[0], qb[1];
+)QASM";
+const std::string kBadMultiControl = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+ctrl(2) @ x qb[0], qb[1];
+)QASM";
+const std::string kBadCtrlGate = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+ctrl @ foo qb[0], qb[1];
+)QASM";
+const std::string kBadOperands = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[2] qb;
+
+cry(pi) qb[0];
+)QASM";
 std::string bench(const std::string& name, const std::string& file) {
     return std::string(AUTOQ_SOURCE_DIR) + "/benchmarks/all/control_mini/" + name + "/" + file;
 }
@@ -494,4 +606,97 @@ BOOST_AUTO_TEST_CASE(multi_register_errors) {
     auto twice = check(f, kTwoQubitZero, kRegsTwice, kTwoQubitZero);
     BOOST_CHECK_MESSAGE(twice.first == 1, twice.second);
     BOOST_CHECK(contains(twice.second, "declared twice"));
+}
+// RY(pi/3)^3 = RY(pi): three cry(pi/3) turn |10> into |11>. The intermediate
+// amplitudes contain sqrt(3), the final one does not. Two applications do not.
+BOOST_AUTO_TEST_CASE(cry_pi_over_3_three_times) {
+    Files f;
+    auto ok = check(f, kTwoQubitZero, kCryThird, kTwoQubitOneOne);
+    BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+    BOOST_CHECK(contains(ok.second, "Result: VALID"));
+    auto wrong = check(f, kTwoQubitZero, kCryThird, kTwoQubitOneZero);
+    BOOST_CHECK_MESSAGE(wrong.first == 2, wrong.second);
+    BOOST_CHECK(contains(wrong.second, "Result: INVALID"));
+    auto twice = check(f, kTwoQubitZero, kCryTwice, kTwoQubitOneOne);
+    BOOST_CHECK_MESSAGE(twice.first == 2, twice.second);
+    BOOST_CHECK(contains(twice.second, "Result: INVALID"));
+}
+// RY(pi) |0> = |1>, so cry(pi) acts like cx on |10>.
+BOOST_AUTO_TEST_CASE(cry_pi) {
+    Files f;
+    auto ok = check(f, kTwoQubitZero, kCryPi, kTwoQubitOneOne);
+    BOOST_CHECK_MESSAGE(ok.first == 0, ok.second);
+    BOOST_CHECK(contains(ok.second, "Result: VALID"));
+    auto no = check(f, kTwoQubitZero, kCryPi, kTwoQubitOneZero);
+    BOOST_CHECK_MESSAGE(no.first == 2, no.second);
+    BOOST_CHECK(contains(no.second, "Result: INVALID"));
+}
+// ctrl @ x is cx; ctrl @ rx(pi) = -i X on the target, which spans the same state.
+BOOST_AUTO_TEST_CASE(ctrl_modifier_gates) {
+    Files f;
+    auto cx = check(f, kTwoQubitZero, kCtrlX, kTwoQubitOneOne);
+    BOOST_CHECK_MESSAGE(cx.first == 0, cx.second);
+    BOOST_CHECK(contains(cx.second, "Result: VALID"));
+    auto rx = check(f, kTwoQubitZero, kCtrlRxPi, kTwoQubitOneOne);
+    BOOST_CHECK_MESSAGE(rx.first == 0, rx.second);
+    BOOST_CHECK(contains(rx.second, "Result: VALID"));
+    auto bad = check(f, kTwoQubitZero, kCtrlX, kTwoQubitOneZero);
+    BOOST_CHECK_MESSAGE(bad.first == 2, bad.second);
+    BOOST_CHECK(contains(bad.second, "Result: INVALID"));
+}
+// crx must not be read as rx on the target: with the control at |0> nothing happens.
+// With the control at |1>, crx(pi/2) gives (|10> - i|11>)/sqrt2.
+BOOST_AUTO_TEST_CASE(crx_is_controlled) {
+    Files f;
+    auto idle = check(f, kTwoQubitZero, kCrxIdle, kTwoQubitZero);
+    BOOST_CHECK_MESSAGE(idle.first == 0, idle.second);
+    BOOST_CHECK(contains(idle.second, "Result: VALID"));
+    auto active = check(f, kTwoQubitZero, kCrxActive, kTwoQubitTop);
+    BOOST_CHECK_MESSAGE(active.first == 0, active.second);
+    BOOST_CHECK(contains(active.second, "Result: VALID"));
+    auto only_one = check(f, kTwoQubitZero, kCrxActive, kTwoQubitOneOne);
+    BOOST_CHECK_MESSAGE(only_one.first == 2, only_one.second);
+    BOOST_CHECK(contains(only_one.second, "Result: INVALID"));
+    auto only_zero = check(f, kTwoQubitZero, kCrxActive, kTwoQubitOneZero);
+    BOOST_CHECK_MESSAGE(only_zero.first == 2, only_zero.second);
+    BOOST_CHECK(contains(only_zero.second, "Result: INVALID"));
+}
+// cp(pi) is cz: h; cz; h on the target flips it, so |10> becomes |11>. cp(pi/2) does not.
+BOOST_AUTO_TEST_CASE(cp_phase) {
+    Files f;
+    auto full = check(f, kTwoQubitZero, kCpPi, kTwoQubitOneOne);
+    BOOST_CHECK_MESSAGE(full.first == 0, full.second);
+    BOOST_CHECK(contains(full.second, "Result: VALID"));
+    auto half = check(f, kTwoQubitZero, kCpHalfPi, kTwoQubitOneOne);
+    BOOST_CHECK_MESSAGE(half.first == 2, half.second);
+    BOOST_CHECK(contains(half.second, "Result: INVALID"));
+}
+// p(pi) = z and p(pi/4)^4 = z: h; z; h maps |0> to |1>.
+BOOST_AUTO_TEST_CASE(single_qubit_phase) {
+    Files f;
+    auto pi_gate = check(f, kOneQubitZero, kPhasePi, kOneQubitOne);
+    BOOST_CHECK_MESSAGE(pi_gate.first == 0, pi_gate.second);
+    BOOST_CHECK(contains(pi_gate.second, "Result: VALID"));
+    auto quarter = check(f, kOneQubitZero, kPhaseQuarterFour, kOneQubitOne);
+    BOOST_CHECK_MESSAGE(quarter.first == 0, quarter.second);
+    BOOST_CHECK(contains(quarter.second, "Result: VALID"));
+    auto wrong = check(f, kOneQubitZero, kPhasePi, kOneQubitZero);
+    BOOST_CHECK_MESSAGE(wrong.first == 2, wrong.second);
+    BOOST_CHECK(contains(wrong.second, "Result: INVALID"));
+}
+// Unsupported angles, several controls, unknown ctrl @ gates and wrong operand counts are errors.
+BOOST_AUTO_TEST_CASE(extended_gate_errors) {
+    Files f;
+    auto angle = check(f, kTwoQubitZero, kBadAngle, kTwoQubitZero);
+    BOOST_CHECK_MESSAGE(angle.first == 1, angle.second);
+    BOOST_CHECK(contains(angle.second, "not supported"));
+    auto multi = check(f, kTwoQubitZero, kBadMultiControl, kTwoQubitZero);
+    BOOST_CHECK_MESSAGE(multi.first == 1, multi.second);
+    BOOST_CHECK(contains(multi.second, "Only a single control"));
+    auto gate = check(f, kTwoQubitZero, kBadCtrlGate, kTwoQubitZero);
+    BOOST_CHECK_MESSAGE(gate.first == 1, gate.second);
+    BOOST_CHECK(contains(gate.second, "not supported"));
+    auto operands = check(f, kTwoQubitZero, kBadOperands, kTwoQubitZero);
+    BOOST_CHECK_MESSAGE(operands.first == 1, operands.second);
+    BOOST_CHECK(contains(operands.second, "expects 2 qubit operand"));
 }

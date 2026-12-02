@@ -3,6 +3,9 @@
  * - execute(filename), parse_for_loop_body, parse_qubit_indices.
  * - handle_while_loop_start, handle_if_block_start, handle_else, handle_closing_brace.
  * - single_gate_execute, check_the_invariants_types.
+ * - Extended gates (COMPLEX_RadicalTuple only): cry/crx/crz(theta) c, t; cp/cphase(theta) c, t;
+ *   p/phase(theta) q; and a single control modifier ctrl @ g(...) c, t; for
+ *   g in x y z h s sdg t tdg rx ry rz p. They are applied as exact 2x2 matrices.
  */
 #include "autoq/error_messages.hh"
 #include "autoq/symbol/concrete.hh"
@@ -19,6 +22,9 @@
 #include <filesystem>
 #include <functional>
 #include <numeric>
+#include <optional>
+#include <type_traits>
+#include <utility>
 
 namespace {
 
@@ -62,6 +68,170 @@ std::vector<int> parse_qubit_indices(const std::string& line, const AUTOQ::QasmR
 }
 
 }  // namespace
+
+#ifdef COMPLEX_RadicalTuple
+namespace {
+
+using RadTuple = AUTOQ::Complex::RadicalTuple;
+using RadRat = RadTuple::Rat;
+
+/** A 2x2 matrix [[a, b], [c, d]] with exact entries. */
+struct ExtMat {
+    RadTuple a;
+    RadTuple b;
+    RadTuple c;
+    RadTuple d;
+};
+
+/** A parsed extended gate line. Qubit positions are 1-based and already permuted. */
+struct ExtGate {
+    bool controlled = false;
+    bool plain_phase = false;  // p(theta) q; without a control
+    int control = 0;
+    int target = 0;
+    RadRat turns;              // angle in turns (theta / 2pi), used by plain_phase
+    ExtMat matrix;             // used when controlled
+};
+
+RadTuple rad(long long n, long long d = 1) { return RadTuple(RadRat(n, d)); }
+
+RadTuple imag_unit() { return RadTuple::Angle(RadRat(1, 4)); }
+
+RadTuple exact_value(int kind, int sign) {
+    switch (kind) {
+        case 1: return rad(sign);
+        case 2: return rad(sign, 2);
+        case 3: return RadTuple::Sqrt(RadRat(3, 4)) * rad(sign);
+        default: return RadTuple();
+    }
+}
+
+/** (cos(theta/2), sin(theta/2)) exactly, where theta is given in turns (theta / 2pi).
+ *  Supported: theta/2 a multiple of pi/N (N = 4 by default, so theta a multiple of pi/2)
+ *  and theta/2 a multiple of pi/6 (theta a multiple of pi/3), the latter through sqrt(3). */
+std::pair<RadTuple, RadTuple> half_angle_cos_sin(const RadRat& turns, const std::string& line) {
+    RadTuple::check_N();
+    const RadRat u = turns / 2;  // theta/2 in turns
+    const RadRat scaled = RadRat(2 * RadTuple::N) * u;
+    if (scaled.denominator() == 1) {
+        const RadTuple e = RadTuple::Angle(u);
+        const RadTuple ec = RadTuple::Angle(-u);
+        const RadTuple half = rad(1, 2);
+        const RadTuple c = (e + ec) * half;
+        const RadTuple s = (e - ec) * RadTuple::Angle(RadRat(-1, 4)) * half;  // (e - e^-1) / (2i)
+        return {c, s};
+    }
+    const RadRat k12 = RadRat(12) * u;
+    if (k12.denominator() == 1) {
+        static const int table[12][4] = {
+            {1, 1, 0, 1}, {3, 1, 2, 1}, {2, 1, 3, 1}, {0, 1, 1, 1},
+            {2, -1, 3, 1}, {3, -1, 2, 1}, {1, -1, 0, 1}, {3, -1, 2, -1},
+            {2, -1, 3, -1}, {0, 1, 1, -1}, {2, 1, 3, -1}, {3, 1, 2, -1}};
+        RadTuple::Int k_big = k12.numerator() % 12;
+        if (k_big < 0) k_big += 12;
+        const int k = static_cast<int>(k_big);
+        return {exact_value(table[k][0], table[k][1]), exact_value(table[k][2], table[k][3])};
+    }
+    THROW_AUTOQ_ERROR("The rotation angle in \"" + line +
+        "\" is not supported exactly: theta must be a multiple of pi/2 or of pi/3.");
+}
+
+ExtMat matrix_for(const std::string& base, const std::string& angle, const std::string& line) {
+    const RadTuple zero = RadTuple();
+    const RadTuple one = rad(1);
+    const RadTuple i = imag_unit();
+    if (base == "x") return {zero, one, one, zero};
+    if (base == "y") return {zero, zero - i, i, zero};
+    if (base == "z") return {one, zero, zero, zero - one};
+    if (base == "h") {
+        const RadTuple k = RadTuple::sqrt2() * rad(1, 2);
+        return {k, k, k, zero - k};
+    }
+    if (base == "s") return {one, zero, zero, i};
+    if (base == "sdg") return {one, zero, zero, zero - i};
+    if (base == "t") return {one, zero, zero, RadTuple::Angle(RadRat(1, 8))};
+    if (base == "tdg") return {one, zero, zero, RadTuple::Angle(RadRat(-1, 8))};
+    const RadRat turns = AUTOQ::Parsing::parse_angle_to_rational(angle, base.c_str(), "(1/2)");
+    if (base == "p") return {one, zero, zero, RadTuple::Angle(turns)};
+    const auto cs = half_angle_cos_sin(turns, line);
+    const RadTuple& c = cs.first;
+    const RadTuple& s = cs.second;
+    if (base == "rx") return {c, zero - i * s, zero - i * s, c};
+    if (base == "ry") return {c, zero - s, s, c};
+    return {c - i * s, zero, zero, c + i * s};  // rz
+}
+
+/** Recognizes the extended gate lines; returns nullopt for every other line.
+ *  Must run before the rx/rz regexes, which would otherwise also match inside crx/crz/ctrl @ rx. */
+std::optional<ExtGate> parse_extended_gate(const std::string& line, const std::vector<int>& perm) {
+    static const std::regex header(R"(^(ctrl\s*@\s*)?([a-z][a-z0-9]*)\s*(\(([^()]*)\))?\s+(.*);$)");
+    static const std::regex operand(R"(\[\s*(\d+)\s*\])");
+    if (line.rfind("negctrl", 0) == 0 || line.rfind("ctrl(", 0) == 0 || line.rfind("ctrl (", 0) == 0)
+        THROW_AUTOQ_ERROR("Only a single control (ctrl @ gate c, t;) is supported: " + line);
+    std::smatch m;
+    if (!std::regex_match(line, m, header)) return std::nullopt;
+    const bool ctrl_modifier = m[1].matched;
+    const std::string name = m[2].str();
+    const bool has_angle = m[3].matched;
+    const std::string angle = AUTOQ::String::trim(m[4].str());
+    const std::string operands = m[5].str();
+    bool controlled = ctrl_modifier;
+    std::string base = name;
+    if (!ctrl_modifier) {
+        if (name == "cphase") {
+            controlled = true;
+            base = "p";
+        } else if (name == "cry" || name == "crx" || name == "crz" || name == "cp") {
+            controlled = true;
+            base = name.substr(1);
+        } else if (name != "p" && name != "phase") {
+            return std::nullopt;
+        }
+    }
+    if (base == "phase") base = "p";
+    static const char* const allowed[] = {"x", "y", "z", "h", "s", "sdg", "t", "tdg", "rx", "ry", "rz", "p"};
+    bool known = false;
+    for (const char* a : allowed) known = known || (base == a);
+    if (!known)
+        THROW_AUTOQ_ERROR("ctrl @ " + base + " is not supported (allowed: x y z h s sdg t tdg rx ry rz p): " + line);
+    const bool needs_angle = (base == "rx" || base == "ry" || base == "rz" || base == "p");
+    if (needs_angle != has_angle)
+        THROW_AUTOQ_ERROR(std::string("Gate ") + base + (needs_angle ? " needs an angle: " : " does not take an angle: ") + line);
+    std::vector<int> qubits;
+    for (std::sregex_iterator it(operands.begin(), operands.end(), operand), end; it != end; ++it) {
+        const std::size_t index = static_cast<std::size_t>(std::stoul(it->str(1)));
+        if (index >= perm.size()) THROW_AUTOQ_ERROR("Qubit index is out of range: " + line);
+        qubits.push_back(1 + perm[index]);
+    }
+    const std::size_t expected = controlled ? 2 : 1;
+    if (qubits.size() != expected)
+        THROW_AUTOQ_ERROR("Gate " + name + " expects " + std::to_string(expected) + " qubit operand(s): " + line);
+    ExtGate g;
+    g.controlled = controlled;
+    if (controlled) {
+        g.control = qubits[0];
+        g.target = qubits[1];
+        if (g.control == g.target) THROW_AUTOQ_ERROR("The control and the target must differ: " + line);
+        g.matrix = matrix_for(base, angle, line);
+    } else {
+        g.target = qubits[0];
+        g.plain_phase = true;
+        g.turns = AUTOQ::Parsing::parse_angle_to_rational(angle, "p", "(1/2)");
+    }
+    return g;
+}
+
+}  // namespace
+#else
+namespace {
+void reject_extended_gate(const std::string& line) {
+    static const char* const prefixes[] = {"ctrl", "negctrl", "cry", "crx", "crz", "cp(", "cp ", "cphase", "phase(", "p("};
+    for (const char* p : prefixes)
+        if (line.rfind(p, 0) == 0)
+            THROW_AUTOQ_ERROR("This gate needs a build with COMPLEX_RadicalTuple: " + line);
+}
+}  // namespace
+#endif
 
 namespace EM = AUTOQ::ErrorMessages;
 
@@ -274,6 +444,26 @@ void AUTOQ::Automata<Symbol>::handle_else(const Automata<Symbol>& measure_to_els
 
 template <typename Symbol>
 void AUTOQ::Automata<Symbol>::single_gate_execute(const std::string& line, const AUTOQ::QasmRegexes& re, const std::vector<int>& qubit_permutation) {
+#ifdef COMPLEX_RadicalTuple
+    // Extended gates first: the rx/rz regexes below also match inside crx/crz/ctrl @ rx.
+    if (const auto g = parse_extended_gate(line, qubit_permutation)) {
+        if (g->plain_phase) {
+            run_diagonal_concrete_gate(g->target, "P", "p",
+                [](Symbol*) {},
+                std::bind(&Symbol::counterclockwise, std::placeholders::_1, g->turns),
+                true);
+        } else if constexpr (std::is_same_v<Symbol, AUTOQ::Symbol::Concrete>) {
+            const auto &m = g->matrix;
+            ControlledUnitary(g->control, g->target, Symbol(m.a), Symbol(m.b), Symbol(m.c), Symbol(m.d));
+        } else {
+            THROW_AUTOQ_ERROR("Controlled rotations and ctrl @ gates are supported only for concrete automata.");
+        }
+        return;
+    }
+#else
+    reject_extended_gate(line);
+#endif
+
     std::smatch match_rx;
     std::regex_search(line, match_rx, re.rx);
     std::smatch match_rz;
