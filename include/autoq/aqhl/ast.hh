@@ -19,6 +19,12 @@
 // measurement is repeated as the last line of every while body, exactly as
 // AutoQ's execute requires; it is removed from the body here and becomes part
 // of the While statement.
+//
+// Several quantum registers are flattened while parsing: registers are laid out
+// in declaration order (qubit[1] p; qubit[2] q; gives p[0]=0, q[0]=1, q[1]=2).
+// The mapping lives only inside the parser. The qasm file is not modified; the
+// text handed to single_gate_execute is rewritten in memory so that every
+// operand name[i] becomes q[global index]. Proof trees keep the original text.
 namespace AUTOQ::AQHL {
 struct Stmt;
 using Block = std::vector<Stmt>;
@@ -26,9 +32,9 @@ enum class StmtKind { Gate, If, While, Reset };
 
 struct Stmt {
     StmtKind kind = StmtKind::Gate;
-    std::string text;     // gate line as written (single_gate_execute needs the ';')
-    std::string display;  // text shown in proof trees
-    int qubit = 0;        // 1-based position of the guard qubit or the reset qubit
+    std::string text;     // gate line with flattened operands (single_gate_execute needs the ';')
+    std::string display;  // text shown in proof trees (original register names)
+    int qubit = 0;        // 1-based global position of the guard qubit or the reset qubit
     bool negate = false;  // guard written as (!var)
     Block then_block;
     Block else_block;
@@ -65,15 +71,21 @@ inline std::vector<std::string> read_lines(const std::string& path) {
 class Parser {
 public:
     Parser(std::vector<std::string> lines, int qubits)
-        : lines_(std::move(lines)), pos_(0), qubits_(qubits), pending_(), trailing_(),
-          digit_(R"QRE(\d+)QRE"), measure_(R"QRE(([^ ]+) *= *measure.*\[(\d+)\])QRE"),
-          reset_(R"QRE(reset\s+([A-Za-z_]\w*)\s*(\[\s*(\d+)\s*\])?\s*;)QRE") {}
+        : lines_(std::move(lines)), pos_(0), qubits_(qubits), declared_(0), pending_(), trailing_(),
+          registers_(), measure_(R"QRE(([^ ]+) *= *measure.*\[(\d+)\])QRE"),
+          measure_operand_(R"QRE(measure\s+([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\])QRE"),
+          reset_(R"QRE(reset\s+([A-Za-z_]\w*)\s*(\[\s*(\d+)\s*\])?\s*;)QRE"),
+          qubit_decl_(R"QRE(qubit(\s*\[\s*(\d+)\s*\])?\s+([A-Za-z_]\w*)\s*;)QRE"),
+          qreg_decl_(R"QRE(qreg\s+([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\]\s*;)QRE"),
+          operand_(R"QRE(([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\])QRE") {}
 
     Block parse_program() {
         Block block = parse_block();
         if (pos_ < lines_.size()) THROW_AUTOQ_ERROR("Unmatched } in the circuit.");
         if (pending_ || trailing_)
             THROW_AUTOQ_ERROR("A measurement must be followed by if or while.");
+        if (!registers_.empty() && declared_ != qubits_)
+            THROW_AUTOQ_ERROR("The qubit count in the circuit differs from the precondition.");
         return block;
     }
 
@@ -84,14 +96,84 @@ private:
         std::string text;
     };
 
+    struct Register {
+        std::string name;
+        int offset = 0;
+        int size = 0;
+    };
+
     std::vector<std::string> lines_;
     std::size_t pos_;
     int qubits_;
+    int declared_;
     std::optional<Guard> pending_;
     std::optional<std::string> trailing_;
-    std::regex digit_;
+    std::vector<Register> registers_;
     std::regex measure_;
+    std::regex measure_operand_;
     std::regex reset_;
+    std::regex qubit_decl_;
+    std::regex qreg_decl_;
+    std::regex operand_;
+
+    const Register* find_register(const std::string& name) const {
+        for (const Register& r : registers_)
+            if (r.name == name) return &r;
+        return nullptr;
+    }
+
+    // 0-based global index of name[idx]. Without any declaration the circuit is
+    // treated as one anonymous register.
+    int global_index(const std::string& name, int idx, const std::string& line) const {
+        if (registers_.empty()) {
+            if (idx >= qubits_) THROW_AUTOQ_ERROR("Qubit index is out of range: " + line);
+            return idx;
+        }
+        const Register* r = find_register(name);
+        if (!r) THROW_AUTOQ_ERROR("Unknown quantum register " + name + " in: " + line);
+        if (idx >= r->size) THROW_AUTOQ_ERROR("Qubit index is out of range for register " + name + ": " + line);
+        return r->offset + idx;
+    }
+
+    // Rewrites every register operand name[i] to q[global index]; other text is kept.
+    std::string flatten(const std::string& line) const {
+        if (registers_.empty()) return line;
+        std::string out;
+        auto last = line.cbegin();
+        for (std::sregex_iterator it(line.begin(), line.end(), operand_), end; it != end; ++it) {
+            const auto start = line.cbegin() + it->position(0);
+            out.append(last, start);
+            out += "q[" + std::to_string(global_index(it->str(1), std::stoi(it->str(2)), line)) + "]";
+            last = start + it->length(0);
+        }
+        out.append(last, line.cend());
+        return out;
+    }
+
+    void parse_declaration() {
+        const std::string line = lines_[pos_];
+        std::smatch m;
+        std::string name;
+        int size = 0;
+        if (std::regex_match(line, m, qubit_decl_)) {
+            name = m.str(3);
+            size = m[2].matched ? std::stoi(m.str(2)) : 1;
+        } else if (std::regex_match(line, m, qreg_decl_)) {
+            name = m.str(1);
+            size = std::stoi(m.str(2));
+        } else {
+            THROW_AUTOQ_ERROR("Unsupported qubit declaration: " + line);
+        }
+        if (size <= 0) THROW_AUTOQ_ERROR("A quantum register must have at least one qubit: " + line);
+        if (find_register(name)) THROW_AUTOQ_ERROR("Quantum register declared twice: " + line);
+        Register r;
+        r.name = name;
+        r.offset = declared_;
+        r.size = size;
+        registers_.push_back(r);
+        declared_ += size;
+        ++pos_;
+    }
 
     Block parse_block() {
         Block block;
@@ -104,11 +186,7 @@ private:
                 continue;
             }
             if (detail::starts_with(line, "qreg ") || detail::starts_with(line, "qubit")) {
-                std::sregex_iterator it(line.begin(), line.end(), digit_), end;
-                for (; it != end; ++it)
-                    if (std::stoi(it->str()) != qubits_)
-                        THROW_AUTOQ_ERROR("The qubit count in the circuit differs from the precondition.");
-                ++pos_;
+                parse_declaration();
                 continue;
             }
             if (line.find("measure") != std::string::npos) {
@@ -133,7 +211,7 @@ private:
             if (pending_) THROW_AUTOQ_ERROR("A measurement must be followed by if or while: " + line);
             Stmt s;
             s.kind = StmtKind::Gate;
-            s.text = line;
+            s.text = flatten(line);
             s.display = line;
             while (!s.display.empty() && (s.display.back() == ';' || s.display.back() == ' '))
                 s.display.pop_back();
@@ -147,7 +225,7 @@ private:
         return block;
     }
 
-    // reset name[i];  or  reset name;  (the latter resets every qubit).
+    // reset name[i];  or  reset name;  (the latter resets every qubit of that register).
     void parse_reset(Block& block) {
         const std::string line = lines_[pos_];
         if (pending_) THROW_AUTOQ_ERROR("A measurement must be followed by if or while: " + line);
@@ -155,20 +233,23 @@ private:
         if (!std::regex_match(line, m, reset_))
             THROW_AUTOQ_ERROR("Unsupported reset operand (expected reset name[i]; or reset name;): " + line);
         const std::string name = m.str(1);
-        std::vector<int> targets;
+        std::vector<std::pair<int, int>> targets;  // (global index, index shown to the user)
         if (m[2].matched) {
             const int index = std::stoi(m.str(3));
-            if (index >= qubits_) THROW_AUTOQ_ERROR("Reset qubit index is out of range: " + line);
-            targets.push_back(index);
+            targets.emplace_back(global_index(name, index, line), index);
+        } else if (registers_.empty()) {
+            for (int i = 0; i < qubits_; ++i) targets.emplace_back(i, i);
         } else {
-            for (int i = 0; i < qubits_; ++i) targets.push_back(i);
+            const Register* r = find_register(name);
+            if (!r) THROW_AUTOQ_ERROR("Unknown quantum register " + name + " in: " + line);
+            for (int i = 0; i < r->size; ++i) targets.emplace_back(r->offset + i, i);
         }
-        for (const int index : targets) {
+        for (const auto& target : targets) {
             Stmt s;
             s.kind = StmtKind::Reset;
-            s.qubit = 1 + index;
+            s.qubit = 1 + target.first;
             s.text = line;
-            s.display = "reset " + name + "[" + std::to_string(index) + "]";
+            s.display = "reset " + name + "[" + std::to_string(target.second) + "]";
             block.push_back(std::move(s));
         }
         ++pos_;
@@ -178,10 +259,10 @@ private:
         if (pending_) THROW_AUTOQ_ERROR("Two consecutive measurements are not supported.");
         const std::string& line = lines_[pos_];
         std::smatch m;
-        if (!std::regex_search(line, m, measure_))
-            THROW_AUTOQ_ERROR("Expected a measure assignment (var = measure ...[n]) in: " + line);
-        const int index = std::stoi(m.str(2));
-        if (index >= qubits_) THROW_AUTOQ_ERROR("Measured qubit index is out of range: " + line);
+        std::smatch operand;
+        if (!std::regex_search(line, m, measure_) || !std::regex_search(line, operand, measure_operand_))
+            THROW_AUTOQ_ERROR("Expected a measure assignment (var = measure reg[i];) in: " + line);
+        const int index = global_index(operand.str(1), std::stoi(operand.str(2)), line);
         Guard g;
         g.var = m.str(1);
         g.qubit = 1 + index;
