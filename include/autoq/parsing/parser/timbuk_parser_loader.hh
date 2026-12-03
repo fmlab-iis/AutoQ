@@ -11,8 +11,9 @@
  *  Main functions (templates, defined in this header):
  *  - TimbukParser::ReadAutomaton(filepath)           Single file → one automaton.
  *  - TimbukParser::ReadAutomaton(filepath, do_not_throw...)  Same with error flag.
- *  - TimbukParser::ReadTwoAutomata(path1, path2, circuitPath)  Two automata
- *    (and optionally extra paths from circuit’s loop-invariant comments).
+ *  - TimbukParser::ReadTwoAutomata(path1, path2, circuitPath, load_loop_invariants)
+ *    Two automata. A non-empty circuitPath supplies the register list. Loop-invariant
+ *    comments are read only when load_loop_invariants is true (the default).
  *****************************************************************************/
 #ifndef AUTOQ_PARSING_TIMBUK_PARSER_LOADER_HH
 #define AUTOQ_PARSING_TIMBUK_PARSER_LOADER_HH
@@ -75,10 +76,10 @@ try {
 }
 
 template <typename Symbol>
-std::pair<std::vector<AUTOQ::Automata<Symbol>>, std::vector<int>> AUTOQ::Parsing::TimbukParser<Symbol>::ReadTwoAutomata(const std::string& filepath1, const std::string& filepath2, const std::string &circuitPath) {
+std::pair<std::vector<AUTOQ::Automata<Symbol>>, std::vector<int>> AUTOQ::Parsing::TimbukParser<Symbol>::ReadTwoAutomata(const std::string& filepath1, const std::string& filepath2, const std::string &circuitPath, bool load_loop_invariants) {
 try {
     std::vector<std::string> filepathVec = {filepath1, filepath2};
-    if (!circuitPath.empty()) {
+    if (!circuitPath.empty() && load_loop_invariants) {
         auto filepathVec2 = AUTOQ::Parsing::find_all_loop_invariants(circuitPath.c_str());
         filepathVec.insert(filepathVec.end(), filepathVec2.begin(), filepathVec2.end());
     }
