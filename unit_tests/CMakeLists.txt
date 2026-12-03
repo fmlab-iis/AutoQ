@@ -9,6 +9,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 set(TESTS
   "aqhl_cli_test"
   "aqhl_hhl_cli_test"
+  "aqhl_permutation_cli_test"
   "explicit_tree_aut_test"
   "hhl_example_test"
   "qasm_parsing_inclusion_cli_test"
@@ -24,7 +25,7 @@ foreach (TEST ${TESTS})
 	target_link_libraries(${TEST} ${Boost_UNIT_TEST_FRAMEWORK_LIBRARY})
 	target_link_libraries(${TEST} ${Boost_FILESYSTEM_LIBRARY})
 
-	if (${TEST} STREQUAL "qasm_parsing_inclusion_cli_test" OR ${TEST} STREQUAL "span_inclusion_cli_test" OR ${TEST} STREQUAL "aqhl_cli_test" OR ${TEST} STREQUAL "aqhl_hhl_cli_test")
+	if (${TEST} STREQUAL "qasm_parsing_inclusion_cli_test" OR ${TEST} STREQUAL "span_inclusion_cli_test" OR ${TEST} STREQUAL "aqhl_cli_test" OR ${TEST} STREQUAL "aqhl_hhl_cli_test" OR ${TEST} STREQUAL "aqhl_permutation_cli_test")
 		target_compile_definitions(${TEST} PRIVATE
 			AUTOQ_CLI_PATH="${CMAKE_BINARY_DIR}/cli/autoq")
 		add_dependencies(${TEST} autoq)

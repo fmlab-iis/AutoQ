@@ -68,7 +68,7 @@ struct AqhlCommand {
             std::iota(perm.begin(), perm.end(), 0);
         }
 
-        AUTOQ::AQHL::Parser parser(AUTOQ::AQHL::read_lines(circuit_path), start_aut.qubitNum);
+        AUTOQ::AQHL::Parser parser(AUTOQ::AQHL::read_lines(circuit_path), start_aut.qubitNum, perm);
         const AUTOQ::AQHL::Block program = parser.parse_program();
 
         const AUTOQ::QasmRegexes re{};

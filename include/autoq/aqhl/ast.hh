@@ -25,6 +25,11 @@
 // The mapping lives only inside the parser. The qasm file is not modified; the
 // text handed to single_gate_execute is rewritten in memory so that every
 // operand name[i] becomes q[global index]. Proof trees keep the original text.
+//
+// The .hsl files may reorder the qubits (qubit_permutation). Gate operands are
+// permuted by single_gate_execute; the guard qubit of if / while and the qubit
+// of reset are permuted here with the same rule, 1 + perm[global index], so a
+// measurement or a reset acts on the same automaton level as the gates do.
 namespace AUTOQ::AQHL {
 struct Stmt;
 using Block = std::vector<Stmt>;
@@ -34,7 +39,7 @@ struct Stmt {
     StmtKind kind = StmtKind::Gate;
     std::string text;     // gate line with flattened operands (single_gate_execute needs the ';')
     std::string display;  // text shown in proof trees (original register names)
-    int qubit = 0;        // 1-based global position of the guard qubit or the reset qubit
+    int qubit = 0;        // 1-based automaton level of the guard qubit or the reset qubit
     bool negate = false;  // guard written as (!var)
     Block then_block;
     Block else_block;
@@ -70,9 +75,9 @@ inline std::vector<std::string> read_lines(const std::string& path) {
 
 class Parser {
 public:
-    Parser(std::vector<std::string> lines, int qubits)
+    Parser(std::vector<std::string> lines, int qubits, std::vector<int> perm = {})
         : lines_(std::move(lines)), pos_(0), qubits_(qubits), declared_(0), pending_(), trailing_(),
-          registers_(), measure_(R"QRE(([^ ]+) *= *measure.*\[(\d+)\])QRE"),
+          registers_(), perm_(std::move(perm)), measure_(R"QRE(([^ ]+) *= *measure.*\[(\d+)\])QRE"),
           measure_operand_(R"QRE(measure\s+([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\])QRE"),
           reset_(R"QRE(reset\s+([A-Za-z_]\w*)\s*(\[\s*(\d+)\s*\])?\s*;)QRE"),
           qubit_decl_(R"QRE(qubit(\s*\[\s*(\d+)\s*\])?\s+([A-Za-z_]\w*)\s*;)QRE"),
@@ -109,12 +114,23 @@ private:
     std::optional<Guard> pending_;
     std::optional<std::string> trailing_;
     std::vector<Register> registers_;
+    std::vector<int> perm_;
     std::regex measure_;
     std::regex measure_operand_;
     std::regex reset_;
     std::regex qubit_decl_;
     std::regex qreg_decl_;
     std::regex operand_;
+
+    // 1-based automaton level of a 0-based global index: the rule that
+    // single_gate_execute applies to gate operands. Without a permutation the
+    // level is the index itself.
+    int level(int index) const {
+        if (perm_.empty()) return 1 + index;
+        if (index < 0 || static_cast<std::size_t>(index) >= perm_.size())
+            THROW_AUTOQ_ERROR("Qubit index " + std::to_string(index) + " is outside the qubit permutation.");
+        return 1 + perm_[static_cast<std::size_t>(index)];
+    }
 
     const Register* find_register(const std::string& name) const {
         for (const Register& r : registers_)
@@ -247,7 +263,7 @@ private:
         for (const auto& target : targets) {
             Stmt s;
             s.kind = StmtKind::Reset;
-            s.qubit = 1 + target.first;
+            s.qubit = level(target.first);
             s.text = line;
             s.display = "reset " + name + "[" + std::to_string(target.second) + "]";
             block.push_back(std::move(s));
@@ -265,7 +281,7 @@ private:
         const int index = global_index(operand.str(1), std::stoi(operand.str(2)), line);
         Guard g;
         g.var = m.str(1);
-        g.qubit = 1 + index;
+        g.qubit = level(index);
         g.text = detail::erase_spaces(line);
         pending_ = g;
         ++pos_;
