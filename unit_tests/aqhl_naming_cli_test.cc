@@ -181,3 +181,71 @@ BOOST_AUTO_TEST_CASE(a_named_file_and_an_unnamed_file_are_not_aligned) {
     expect_error("Extended Dirac\n{|0>}a\n", "OPENQASM 3;\ninclude \"stdgates.inc\";\nqubit[1] a;\n",
                  "Extended Dirac\n{|0>}\n", "There are two *.hsl files not aligned!");
 }
+
+// ---- Combinations: names with reordering, powers and unions ----
+namespace {
+const std::string kFq = "OPENQASM 3;\ninclude \"stdgates.inc\";\nqubit[1] f;\nqubit[3] q;\n";
+const std::string kSts = "{|sts> : |s|=1, |t|=1}q";
+const std::string kS0s = "{|s0s> : |s|=1}q";
+}
+// The factors are written q then f; reordering puts f first, so the layout is the one of
+// the f-then-q tests above. measure q[1] is t.
+BOOST_AUTO_TEST_CASE(reordered_sts_measure_follows_the_internal_permutation) {
+    const std::string circuit = kFq + "bit r;\nr = measure q[1];\nif (r) {\n    x q[1];\n}\n";
+    expect_valid("Extended Dirac\n" + kSts + " ⊗ {|0>}f\n", circuit, "Extended Dirac\n" + kS0s + " ⊗ {|0>}f\n");
+}
+// measure q[2] is an s, so the post {|s0s>} is not reached.
+BOOST_AUTO_TEST_CASE(reordered_sts_measure_of_another_qubit_is_rejected) {
+    const std::string circuit = kFq + "bit r;\nr = measure q[2];\nif (r) {\n    x q[1];\n}\n";
+    expect_invalid("Extended Dirac\n" + kSts + " ⊗ {|0>}f\n", circuit, "Extended Dirac\n" + kS0s + " ⊗ {|0>}f\n");
+}
+// reset q[1] resets t.
+BOOST_AUTO_TEST_CASE(reordered_sts_reset_follows_the_internal_permutation) {
+    expect_valid("Extended Dirac\n" + kSts + " ⊗ {|0>}f\n", kFq + "reset q[1];\n",
+                 "Extended Dirac\n" + kS0s + " ⊗ {|0>}f\n");
+}
+// reset q[2] resets an s, which does not give {|s0s>}.
+BOOST_AUTO_TEST_CASE(reordered_sts_reset_of_another_qubit_is_rejected) {
+    expect_invalid("Extended Dirac\n" + kSts + " ⊗ {|0>}f\n", kFq + "reset q[2];\n",
+                   "Extended Dirac\n" + kS0s + " ⊗ {|0>}f\n");
+}
+// {|0>}^2 q is {|0>}q ⊗ {|0>}q, which is |00> on qubit[2] q. x q[1] gives |01>.
+BOOST_AUTO_TEST_CASE(power_name_covers_the_repeated_factors) {
+    const std::string circuit = "OPENQASM 3;\ninclude \"stdgates.inc\";\nqubit[2] q;\nx q[1];\n";
+    expect_valid("Extended Dirac\n{|0>}^2 q\n", circuit, "Extended Dirac\n{|0>}q ⊗ {|1>}q\n");
+}
+// |10> is not the result of x q[1] on |00>.
+BOOST_AUTO_TEST_CASE(power_name_with_the_wrong_post_is_rejected) {
+    const std::string circuit = "OPENQASM 3;\ninclude \"stdgates.inc\";\nqubit[2] q;\nx q[1];\n";
+    expect_invalid("Extended Dirac\n{|0>}^2 q\n", circuit, "Extended Dirac\n{|1>}q ⊗ {|0>}q\n");
+}
+// p has two qubits and r has one. x p[1]; x r[0] gives p=01, r=1.
+BOOST_AUTO_TEST_CASE(power_name_next_to_another_register) {
+    const std::string circuit = "OPENQASM 3;\ninclude \"stdgates.inc\";\nqubit[2] p;\nqubit[1] r;\nx p[1];\nx r[0];\n";
+    expect_valid("Extended Dirac\n{|0>}^2 p ⊗ {|0>}r\n", circuit, "Extended Dirac\n{|0>}p ⊗ {|1>}p ⊗ {|1>}r\n");
+    expect_invalid("Extended Dirac\n{|0>}^2 p ⊗ {|0>}r\n", circuit, "Extended Dirac\n{|1>}p ⊗ {|0>}p ⊗ {|1>}r\n");
+}
+// The union names a, and b follows. Before: a in {0,1}, b=0. x b[0] gives b=1.
+BOOST_AUTO_TEST_CASE(union_name_followed_by_another_factor) {
+    const std::string pre = "Extended Dirac\n{|0>} ∪ {|1>}a ⊗ {|0>}b\n";
+    expect_valid(pre, kTwoRegs + "x b[0];\n", "Extended Dirac\n{|0>} ∪ {|1>}a ⊗ {|1>}b\n");
+}
+// b stays 0 in this post, but x b[0] makes it 1.
+BOOST_AUTO_TEST_CASE(union_name_with_the_wrong_post_is_rejected) {
+    const std::string pre = "Extended Dirac\n{|0>} ∪ {|1>}a ⊗ {|0>}b\n";
+    expect_invalid(pre, kTwoRegs + "x b[0];\n", "Extended Dirac\n{|0>} ∪ {|1>}a ⊗ {|0>}b\n");
+}
+// Three registers written c, a, b are reordered to a, b, c. x c[0] flips only c.
+BOOST_AUTO_TEST_CASE(three_registers_written_in_another_order) {
+    const std::string circuit = "OPENQASM 3;\ninclude \"stdgates.inc\";\nqubit[1] a;\nqubit[1] b;\nqubit[1] c;\nx c[0];\n";
+    const std::string pre = "Extended Dirac\n{|0>}c ⊗ {|0>}a ⊗ {|0>}b\n";
+    expect_valid(pre, circuit, "Extended Dirac\n{|1>}c ⊗ {|0>}a ⊗ {|0>}b\n");
+    expect_invalid(pre, circuit, "Extended Dirac\n{|0>}c ⊗ {|1>}a ⊗ {|0>}b\n");
+}
+// Written order b then a. a=1, b=0, so measure a[0] gives 1 and x b[0] sets b=1.
+BOOST_AUTO_TEST_CASE(measure_on_a_reordered_register_pair) {
+    const std::string circuit = kTwoRegs + "bit r;\nr = measure a[0];\nif (r) {\n    x b[0];\n}\n";
+    const std::string pre = "Extended Dirac\n{|0>}b ⊗ {|1>}a\n";
+    expect_valid(pre, circuit, "Extended Dirac\n{|1>}b ⊗ {|1>}a\n");
+    expect_invalid(pre, circuit, "Extended Dirac\n{|0>}b ⊗ {|1>}a\n");
+}
