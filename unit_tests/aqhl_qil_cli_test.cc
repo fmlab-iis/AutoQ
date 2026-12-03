@@ -55,11 +55,17 @@ std::string bench(const std::string& directory, const std::string& file) {
 bool contains(const std::string& text, const std::string& needle) {
     return text.find(needle) != std::string::npos;
 }
-Result run_with_post(const Files& f, const std::string& directory, const std::string& post) {
-    return f.run("aqhl " + quote(bench(directory, "pre.hsl")) + " " + quote(bench(directory, "circuit.qasm")) + " " + quote(post));
+// Runs the files pre, circuit and post of one benchmark folder.
+Result run_case(const Files& f, const std::string& directory, const std::string& circuit,
+                const std::string& pre = "pre.hsl", const std::string& post = "post.hsl") {
+    return f.run("aqhl " + quote(bench(directory, pre)) + " " + quote(bench(directory, circuit)) + " " +
+                 quote(bench(directory, post)));
 }
-Result run_dir(const Files& f, const std::string& directory) {
-    return run_with_post(f, directory, bench(directory, "post.hsl"));
+// Same, but with a postcondition given by an absolute path.
+Result run_with_post(const Files& f, const std::string& directory, const std::string& circuit,
+                     const std::string& post) {
+    return f.run("aqhl " + quote(bench(directory, "pre.hsl")) + " " + quote(bench(directory, circuit)) + " " +
+                 quote(post));
 }
 void expect_valid(const Result& r) {
     BOOST_CHECK_MESSAGE(r.first == 0, r.second);
@@ -70,39 +76,48 @@ void expect_invalid(const Result& r) {
     BOOST_CHECK(contains(r.second, "Result: INVALID"));
 }
 }
-// h; cx maps |00> to (|00> + |11>)/sqrt2, which lies in span{|00>, |11>} but not in span{|00>}.
-// bell_no_cx is our own mutation (the QIL paper gives no erroneous Bell program): without cx
+// Fig. 1 of the QIL paper: h; cx maps |00> to (|00> + |11>)/sqrt2 and both qubits are measured
+// into empty if branches. The result lies in span{|00>, |11>} but not in span{|00>}.
+// bell/buggy.qasm is our own mutation (the paper gives no erroneous Bell program): without cx
 // the state is (|00> + |10>)/sqrt2, which is outside span{|00>, |11>}.
 BOOST_AUTO_TEST_CASE(bell_state) {
     Files f;
-    expect_valid(run_dir(f, "bell"));
-    expect_invalid(run_with_post(f, "bell", f.write("post_wrong.hsl", "Extended Dirac\n{|00>}\n")));
-    expect_invalid(run_dir(f, "bell_no_cx"));
+    expect_valid(run_case(f, "bell", "circuit.qasm"));
+    expect_invalid(run_with_post(f, "bell", "circuit.qasm", f.write("post_wrong.hsl", "Extended Dirac\n{|00>}\n")));
+    expect_invalid(run_case(f, "bell", "buggy.qasm"));
 }
 // GroverWhile/03 with the gate definitions removed and each ck replaced by seven controlled
 // rotations of +-pi/3 (|beta|^2 = 127/256 - 9 sqrt(3)/32, close to (21/221)^2). The loop
-// exits with the solution |0010111>. grover03_no_uncompute is our own mutation (the QIL paper
+// exits with the solution |0010111>. grover03/buggy.qasm is our own mutation (the QIL paper
 // gives no erroneous Grover program): it drops the oracle that follows the first rotation, so
 // qb[3] stays 1 and the first exit state is no longer |0010111>.
 BOOST_AUTO_TEST_CASE(weakly_measured_grover_03) {
     Files f;
-    expect_valid(run_dir(f, "grover03"));
-    expect_invalid(run_with_post(f, "grover03", f.write("post_wrong.hsl", "Constants\nc1 := 1\nExtended Dirac\n{c1 |0010110>}\n")));
-    expect_invalid(run_dir(f, "grover03_no_uncompute"));
+    expect_valid(run_case(f, "grover03", "circuit.qasm"));
+    expect_invalid(run_with_post(f, "grover03", "circuit.qasm", f.write("post_wrong.hsl", "Constants\nc1 := 1\nExtended Dirac\n{c1 |0010110>}\n")));
+    expect_invalid(run_case(f, "grover03", "buggy.qasm"));
 }
-// Teleportation of psi = |+> from qb[0] to qb[2]: every branch ends in |a b +>. teleport_swapped
-// is Fig. 10b of the QIL paper (the controlled gates on qb[2] are mismatched): z on outcome[1]
-// and x on outcome[0] leave some branch in |a b ->.
+// Fig. 9 and 10 of the QIL paper: the precondition is R (x) beta00 with R the state of qb[0],
+// the program is CNOT, H, if M[q1] X, if M[q0] Z, and the assertion assert(q2, R) is the
+// postcondition I (x) R. Every measurement branch maps psi linearly to k(psi) on qb[2]. If
+// k(|0>), k(|1>) and k(|+>) are multiples of |0>, |1> and |+>, then k is a scalar, so these three
+// choices of R cover every psi. teleport/buggy.qasm is Fig. 10b: the gates on qb[2] are swapped
+// (z on outcome[1], x on outcome[0]), and some branch leaves R for each of the three states.
 BOOST_AUTO_TEST_CASE(teleportation) {
     Files f;
-    expect_valid(run_dir(f, "teleport"));
-    expect_invalid(run_dir(f, "teleport_swapped"));
+    for (const char* psi : {"0", "1", "plus"}) {
+        const std::string pre = std::string("pre_") + psi + ".hsl";
+        const std::string post = std::string("post_") + psi + ".hsl";
+        expect_valid(run_case(f, "teleport", "circuit.qasm", pre, post));
+        expect_invalid(run_case(f, "teleport", "buggy.qasm", pre, post));
+    }
 }
 // Fig. 12 of the QIL paper: the loop implements V = (I + i sqrt2 X)/sqrt3 on qb[1], so |0>
-// ends in span{|0> + i sqrt2 |1>}. rus_buggy is Fig. 12b: line 2 (the reset x qb[0]) is missing.
+// ends in span{|0> + i sqrt2 |1>}. rus/buggy.qasm is Fig. 12b: line 2 (the reset x qb[0]) is
+// missing.
 BOOST_AUTO_TEST_CASE(repeat_until_success) {
     Files f;
-    expect_valid(run_dir(f, "rus"));
-    expect_invalid(run_dir(f, "rus_buggy"));
-    expect_invalid(run_with_post(f, "rus", f.write("post_wrong.hsl", "Extended Dirac\n{|00> + (2*i)|01>}\n")));
+    expect_valid(run_case(f, "rus", "circuit.qasm"));
+    expect_invalid(run_case(f, "rus", "buggy.qasm"));
+    expect_invalid(run_with_post(f, "rus", "circuit.qasm", f.write("post_wrong.hsl", "Extended Dirac\n{|00> + (2*i)|01>}\n")));
 }
