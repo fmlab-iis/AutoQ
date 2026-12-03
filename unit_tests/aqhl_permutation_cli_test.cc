@@ -82,6 +82,26 @@ qubit[3] q;
 
 reset q[1];
 )QASM";
+const std::string kWhileT = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[3] q;
+bit r;
+r = measure q[1];
+while (r) {
+    x q[1];
+    r = measure q[1];
+}
+)QASM";
+const std::string kWhileS = R"QASM(OPENQASM 3;
+include "stdgates.inc";
+qubit[3] q;
+bit r;
+r = measure q[2];
+while (r) {
+    x q[1];
+    r = measure q[2];
+}
+)QASM";
 std::pair<int, std::string> check(const Files& f, const std::string& circuit) {
     return f.run("aqhl " + quote(f.write("pre.hsl", kPre)) + " " + quote(f.write("circuit.qasm", circuit)) +
                  " " + quote(f.write("post.hsl", kPost)));
@@ -108,4 +128,22 @@ BOOST_AUTO_TEST_CASE(reset_follows_hsl_permutation) {
     auto r = check(f, kResetT);
     BOOST_CHECK_MESSAGE(r.first == 0, r.second);
     BOOST_CHECK(contains(r.second, "Result: VALID"));
+}
+// while (r) with r measured on t (q[1]): the continue branch {|010>,|111>} is flipped
+// into {|000>,|101>}, which is inside the entry space, so the invariant is the entry
+// space; the exit branch {|000>,|101>} is {|s0s>}.
+BOOST_AUTO_TEST_CASE(while_guard_follows_hsl_permutation) {
+    Files f;
+    auto r = check(f, kWhileT);
+    BOOST_CHECK_MESSAGE(r.first == 0, r.second);
+    BOOST_CHECK(contains(r.second, "R.LP-a"));
+    BOOST_CHECK(contains(r.second, "Result: VALID"));
+}
+// The same loop guarded on s (q[2]): the exit branch is {|000>,|010>}, which is not
+// inside {|s0s>}.
+BOOST_AUTO_TEST_CASE(while_guard_of_another_qubit_is_rejected) {
+    Files f;
+    auto r = check(f, kWhileS);
+    BOOST_CHECK_MESSAGE(r.first == 2, r.second);
+    BOOST_CHECK(contains(r.second, "Result: INVALID"));
 }
