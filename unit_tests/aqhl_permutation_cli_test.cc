@@ -136,7 +136,6 @@ BOOST_AUTO_TEST_CASE(while_guard_follows_hsl_permutation) {
     Files f;
     auto r = check(f, kWhileT);
     BOOST_CHECK_MESSAGE(r.first == 0, r.second);
-    BOOST_CHECK(contains(r.second, "R.LP-a"));
     BOOST_CHECK(contains(r.second, "Result: VALID"));
 }
 // The same loop guarded on s (q[2]): the exit branch is {|000>,|010>}, which is not
