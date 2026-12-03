@@ -11,6 +11,7 @@ set(TESTS
   "aqhl_hhl_cli_test"
   "aqhl_permutation_cli_test"
   "explicit_tree_aut_test"
+  "hsl_qubit_name_test"
   "hhl_example_test"
   "qasm_parsing_inclusion_cli_test"
   "radical_tuple_test"

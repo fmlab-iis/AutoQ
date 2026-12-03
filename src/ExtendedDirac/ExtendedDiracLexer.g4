@@ -30,6 +30,8 @@ RIGHT_BRACE: '}';
 SEMICOLON: ';';
 SETMINUS: '\\';
 STR: ([0-9a-zA-Z]|[a-z]PRIME)+; // *
+// Underscore names are longer than STR, so q_0 is LABEL. Equal-length names stay STR.
+LABEL: [A-Za-z_][A-Za-z0-9_]*;
 SUB: '-';
 SUM: '∑' | 'Σ';
 // SQRT2: '√2';

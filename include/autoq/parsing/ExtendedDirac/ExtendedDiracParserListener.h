@@ -1,5 +1,5 @@
 
-// Generated from src/ExtendedDirac/ExtendedDiracParser.g4 by ANTLR 4.13.2
+// Generated from ExtendedDiracParser.g4 by ANTLR 4.13.2
 
 #pragma once
 
@@ -19,6 +19,12 @@ public:
 
   virtual void enterTset(ExtendedDiracParser::TsetContext *ctx) = 0;
   virtual void exitTset(ExtendedDiracParser::TsetContext *ctx) = 0;
+
+  virtual void enterLabeled(ExtendedDiracParser::LabeledContext *ctx) = 0;
+  virtual void exitLabeled(ExtendedDiracParser::LabeledContext *ctx) = 0;
+
+  virtual void enterQubitName(ExtendedDiracParser::QubitNameContext *ctx) = 0;
+  virtual void exitQubitName(ExtendedDiracParser::QubitNameContext *ctx) = 0;
 
   virtual void enterScset(ExtendedDiracParser::ScsetContext *ctx) = 0;
   virtual void exitScset(ExtendedDiracParser::ScsetContext *ctx) = 0;

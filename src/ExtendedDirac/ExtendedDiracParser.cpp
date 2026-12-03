@@ -1,5 +1,5 @@
 
-// Generated from src/ExtendedDirac/ExtendedDiracParser.g4 by ANTLR 4.13.2
+// Generated from ExtendedDiracParser.g4 by ANTLR 4.13.2
 
 
 #include "ExtendedDiracParserListener.h"
@@ -53,98 +53,101 @@ void extendeddiracparserParserInitialize() {
 #endif
   auto staticData = std::make_unique<ExtendedDiracParserStaticData>(
     std::vector<std::string>{
-      "expr", "tset", "scset", "set", "diracs", "dirac", "term", "complex", 
-      "varcons", "varcon", "eq", "ineq", "predicate"
+      "expr", "tset", "labeled", "qubitName", "scset", "set", "diracs", 
+      "dirac", "term", "complex", "varcons", "varcon", "eq", "ineq", "predicate"
     },
     std::vector<std::string>{
       "", "'+'", "'|'", "','", "':'", "'/'", "'='", "'('", "'{'", "'*'", 
       "", "", "'^'", "'''", "'\\u2297'", "", "')'", "'}'", "';'", "'\\'", 
-      "", "'-'", "", "'\\u222A'", "", "", "", "", "'<'"
+      "", "", "'-'", "", "'\\u222A'", "", "", "", "", "'<'"
     },
     std::vector<std::string>{
       "", "ADD", "BAR", "COMMA", "COLON", "DIV", "EQ", "LEFT_PARENTHESIS", 
       "LEFT_BRACE", "MUL", "NE", "NEWLINES", "POWER", "PRIME", "PROD", "RIGHT_ANGLE_BRACKET", 
       "RIGHT_PARENTHESIS", "RIGHT_BRACE", "SEMICOLON", "SETMINUS", "STR", 
-      "SUB", "SUM", "UNION", "WS", "LOGICAL_AND", "LOGICAL_OR", "LOGICAL_NOT", 
-      "LESS_THAN", "LESS_EQUAL", "GREATER_EQUAL"
+      "LABEL", "SUB", "SUM", "UNION", "WS", "LOGICAL_AND", "LOGICAL_OR", 
+      "LOGICAL_NOT", "LESS_THAN", "LESS_EQUAL", "GREATER_EQUAL"
     }
   );
   static const int32_t serializedATNSegment[] = {
-  	4,1,30,234,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,6,2,
-  	7,7,7,2,8,7,8,2,9,7,9,2,10,7,10,2,11,7,11,2,12,7,12,1,0,1,0,1,0,1,0,1,
-  	0,1,0,1,0,1,0,3,0,35,8,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,1,44,8,1,1,1,1,
-  	1,1,1,5,1,49,8,1,10,1,12,1,52,9,1,1,2,1,2,1,2,1,2,1,2,1,2,5,2,60,8,2,
-  	10,2,12,2,63,9,2,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,3,3,76,8,
-  	3,1,3,1,3,1,3,5,3,81,8,3,10,3,12,3,84,9,3,1,4,1,4,1,4,1,4,1,4,1,4,5,4,
-  	92,8,4,10,4,12,4,95,9,4,1,5,1,5,1,5,1,5,1,5,1,5,5,5,103,8,5,10,5,12,5,
-  	106,9,5,1,6,3,6,109,8,6,1,6,1,6,1,6,1,6,3,6,115,8,6,1,6,1,6,1,6,1,6,1,
-  	6,1,6,1,6,1,6,1,6,1,6,1,6,1,6,1,6,1,6,1,6,1,6,1,6,3,6,134,8,6,1,7,1,7,
-  	1,7,1,7,1,7,1,7,1,7,1,7,1,7,1,7,1,7,1,7,1,7,1,7,3,7,150,8,7,1,7,1,7,1,
-  	7,1,7,1,7,1,7,1,7,1,7,1,7,1,7,5,7,162,8,7,10,7,12,7,165,9,7,1,8,1,8,1,
-  	8,1,8,1,8,1,8,5,8,173,8,8,10,8,12,8,176,9,8,1,9,1,9,1,9,1,9,1,9,1,9,1,
-  	9,1,9,3,9,186,8,9,1,10,1,10,1,10,1,10,1,11,1,11,1,11,1,11,1,12,1,12,1,
-  	12,1,12,1,12,1,12,1,12,1,12,1,12,1,12,1,12,1,12,1,12,1,12,1,12,1,12,1,
-  	12,1,12,1,12,1,12,1,12,1,12,1,12,1,12,1,12,3,12,221,8,12,1,12,1,12,1,
-  	12,1,12,1,12,1,12,5,12,229,8,12,10,12,12,12,232,9,12,1,12,0,8,2,4,6,8,
-  	10,14,16,24,13,0,2,4,6,8,10,12,14,16,18,20,22,24,0,3,2,0,9,9,14,14,2,
-  	0,1,1,21,21,2,0,5,5,9,9,251,0,34,1,0,0,0,2,43,1,0,0,0,4,53,1,0,0,0,6,
-  	75,1,0,0,0,8,85,1,0,0,0,10,96,1,0,0,0,12,133,1,0,0,0,14,149,1,0,0,0,16,
-  	166,1,0,0,0,18,185,1,0,0,0,20,187,1,0,0,0,22,191,1,0,0,0,24,220,1,0,0,
-  	0,26,27,3,2,1,0,27,28,5,0,0,1,28,35,1,0,0,0,29,30,3,2,1,0,30,31,5,19,
-  	0,0,31,32,3,2,1,0,32,33,5,0,0,1,33,35,1,0,0,0,34,26,1,0,0,0,34,29,1,0,
-  	0,0,35,1,1,0,0,0,36,37,6,1,-1,0,37,44,3,4,2,0,38,39,3,6,3,0,39,40,5,12,
-  	0,0,40,41,5,20,0,0,41,42,4,1,0,1,42,44,1,0,0,0,43,36,1,0,0,0,43,38,1,
-  	0,0,0,44,50,1,0,0,0,45,46,10,1,0,0,46,47,7,0,0,0,47,49,3,2,1,2,48,45,
-  	1,0,0,0,49,52,1,0,0,0,50,48,1,0,0,0,50,51,1,0,0,0,51,3,1,0,0,0,52,50,
-  	1,0,0,0,53,54,6,2,-1,0,54,55,3,6,3,0,55,61,1,0,0,0,56,57,10,2,0,0,57,
-  	58,5,18,0,0,58,60,3,6,3,0,59,56,1,0,0,0,60,63,1,0,0,0,61,59,1,0,0,0,61,
-  	62,1,0,0,0,62,5,1,0,0,0,63,61,1,0,0,0,64,65,6,3,-1,0,65,66,5,8,0,0,66,
-  	67,3,8,4,0,67,68,5,17,0,0,68,76,1,0,0,0,69,70,5,8,0,0,70,71,3,8,4,0,71,
-  	72,5,4,0,0,72,73,3,16,8,0,73,74,5,17,0,0,74,76,1,0,0,0,75,64,1,0,0,0,
-  	75,69,1,0,0,0,76,82,1,0,0,0,77,78,10,3,0,0,78,79,5,23,0,0,79,81,3,6,3,
-  	4,80,77,1,0,0,0,81,84,1,0,0,0,82,80,1,0,0,0,82,83,1,0,0,0,83,7,1,0,0,
-  	0,84,82,1,0,0,0,85,86,6,4,-1,0,86,87,3,10,5,0,87,93,1,0,0,0,88,89,10,
-  	1,0,0,89,90,5,3,0,0,90,92,3,10,5,0,91,88,1,0,0,0,92,95,1,0,0,0,93,91,
-  	1,0,0,0,93,94,1,0,0,0,94,9,1,0,0,0,95,93,1,0,0,0,96,97,6,5,-1,0,97,98,
-  	3,12,6,0,98,104,1,0,0,0,99,100,10,1,0,0,100,101,7,1,0,0,101,103,3,12,
-  	6,0,102,99,1,0,0,0,103,106,1,0,0,0,104,102,1,0,0,0,104,105,1,0,0,0,105,
-  	11,1,0,0,0,106,104,1,0,0,0,107,109,3,14,7,0,108,107,1,0,0,0,108,109,1,
-  	0,0,0,109,110,1,0,0,0,110,111,5,2,0,0,111,112,5,20,0,0,112,134,5,15,0,
-  	0,113,115,3,14,7,0,114,113,1,0,0,0,114,115,1,0,0,0,115,116,1,0,0,0,116,
-  	117,5,22,0,0,117,118,3,16,8,0,118,119,5,2,0,0,119,120,5,20,0,0,120,121,
-  	5,15,0,0,121,134,1,0,0,0,122,123,5,21,0,0,123,124,5,2,0,0,124,125,5,20,
-  	0,0,125,134,5,15,0,0,126,127,5,21,0,0,127,128,5,22,0,0,128,129,3,16,8,
-  	0,129,130,5,2,0,0,130,131,5,20,0,0,131,132,5,15,0,0,132,134,1,0,0,0,133,
-  	108,1,0,0,0,133,114,1,0,0,0,133,122,1,0,0,0,133,126,1,0,0,0,134,13,1,
-  	0,0,0,135,136,6,7,-1,0,136,137,5,21,0,0,137,150,3,14,7,6,138,139,5,7,
-  	0,0,139,140,3,14,7,0,140,141,5,16,0,0,141,150,1,0,0,0,142,143,5,20,0,
-  	0,143,144,5,7,0,0,144,145,3,14,7,0,145,146,5,16,0,0,146,147,4,7,6,1,147,
-  	150,1,0,0,0,148,150,5,20,0,0,149,135,1,0,0,0,149,138,1,0,0,0,149,142,
-  	1,0,0,0,149,148,1,0,0,0,150,163,1,0,0,0,151,152,10,5,0,0,152,153,7,2,
-  	0,0,153,162,3,14,7,6,154,155,10,4,0,0,155,156,7,1,0,0,156,162,3,14,7,
-  	5,157,158,10,7,0,0,158,159,5,12,0,0,159,160,5,20,0,0,160,162,4,7,10,1,
-  	161,151,1,0,0,0,161,154,1,0,0,0,161,157,1,0,0,0,162,165,1,0,0,0,163,161,
-  	1,0,0,0,163,164,1,0,0,0,164,15,1,0,0,0,165,163,1,0,0,0,166,167,6,8,-1,
-  	0,167,168,3,18,9,0,168,174,1,0,0,0,169,170,10,1,0,0,170,171,5,3,0,0,171,
-  	173,3,18,9,0,172,169,1,0,0,0,173,176,1,0,0,0,174,172,1,0,0,0,174,175,
-  	1,0,0,0,175,17,1,0,0,0,176,174,1,0,0,0,177,178,5,2,0,0,178,179,5,20,0,
-  	0,179,180,5,2,0,0,180,181,5,6,0,0,181,182,5,20,0,0,182,186,4,9,12,1,183,
-  	186,3,20,10,0,184,186,3,22,11,0,185,177,1,0,0,0,185,183,1,0,0,0,185,184,
-  	1,0,0,0,186,19,1,0,0,0,187,188,3,14,7,0,188,189,5,6,0,0,189,190,3,14,
-  	7,0,190,21,1,0,0,0,191,192,3,14,7,0,192,193,5,10,0,0,193,194,3,14,7,0,
-  	194,23,1,0,0,0,195,196,6,12,-1,0,196,221,3,20,10,0,197,221,3,22,11,0,
-  	198,199,3,14,7,0,199,200,5,28,0,0,200,201,3,14,7,0,201,221,1,0,0,0,202,
-  	203,3,14,7,0,203,204,5,29,0,0,204,205,3,14,7,0,205,221,1,0,0,0,206,207,
-  	3,14,7,0,207,208,5,15,0,0,208,209,3,14,7,0,209,221,1,0,0,0,210,211,3,
-  	14,7,0,211,212,5,30,0,0,212,213,3,14,7,0,213,221,1,0,0,0,214,215,5,27,
-  	0,0,215,221,3,24,12,4,216,217,5,7,0,0,217,218,3,24,12,0,218,219,5,16,
-  	0,0,219,221,1,0,0,0,220,195,1,0,0,0,220,197,1,0,0,0,220,198,1,0,0,0,220,
-  	202,1,0,0,0,220,206,1,0,0,0,220,210,1,0,0,0,220,214,1,0,0,0,220,216,1,
-  	0,0,0,221,230,1,0,0,0,222,223,10,3,0,0,223,224,5,25,0,0,224,229,3,24,
-  	12,4,225,226,10,2,0,0,226,227,5,26,0,0,227,229,3,24,12,3,228,222,1,0,
-  	0,0,228,225,1,0,0,0,229,232,1,0,0,0,230,228,1,0,0,0,230,231,1,0,0,0,231,
-  	25,1,0,0,0,232,230,1,0,0,0,19,34,43,50,61,75,82,93,104,108,114,133,149,
-  	161,163,174,185,220,228,230
+  	4,1,31,243,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,6,2,
+  	7,7,7,2,8,7,8,2,9,7,9,2,10,7,10,2,11,7,11,2,12,7,12,2,13,7,13,2,14,7,
+  	14,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,3,0,39,8,0,1,1,1,1,1,1,1,1,1,1,1,1,
+  	5,1,47,8,1,10,1,12,1,50,9,1,1,2,1,2,1,2,1,2,3,2,56,8,2,1,2,3,2,59,8,2,
+  	1,3,1,3,1,4,1,4,1,4,1,4,1,4,1,4,5,4,69,8,4,10,4,12,4,72,9,4,1,5,1,5,1,
+  	5,1,5,1,5,1,5,1,5,1,5,1,5,1,5,1,5,3,5,85,8,5,1,5,1,5,1,5,5,5,90,8,5,10,
+  	5,12,5,93,9,5,1,6,1,6,1,6,1,6,1,6,1,6,5,6,101,8,6,10,6,12,6,104,9,6,1,
+  	7,1,7,1,7,1,7,1,7,1,7,5,7,112,8,7,10,7,12,7,115,9,7,1,8,3,8,118,8,8,1,
+  	8,1,8,1,8,1,8,3,8,124,8,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,
+  	1,8,1,8,1,8,1,8,1,8,1,8,3,8,143,8,8,1,9,1,9,1,9,1,9,1,9,1,9,1,9,1,9,1,
+  	9,1,9,1,9,1,9,1,9,1,9,3,9,159,8,9,1,9,1,9,1,9,1,9,1,9,1,9,1,9,1,9,1,9,
+  	1,9,5,9,171,8,9,10,9,12,9,174,9,9,1,10,1,10,1,10,1,10,1,10,1,10,5,10,
+  	182,8,10,10,10,12,10,185,9,10,1,11,1,11,1,11,1,11,1,11,1,11,1,11,1,11,
+  	3,11,195,8,11,1,12,1,12,1,12,1,12,1,13,1,13,1,13,1,13,1,14,1,14,1,14,
+  	1,14,1,14,1,14,1,14,1,14,1,14,1,14,1,14,1,14,1,14,1,14,1,14,1,14,1,14,
+  	1,14,1,14,1,14,1,14,1,14,1,14,1,14,1,14,3,14,230,8,14,1,14,1,14,1,14,
+  	1,14,1,14,1,14,5,14,238,8,14,10,14,12,14,241,9,14,1,14,0,8,2,8,10,12,
+  	14,18,20,28,15,0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,0,4,2,0,9,9,14,
+  	14,1,0,20,21,2,0,1,1,22,22,2,0,5,5,9,9,259,0,38,1,0,0,0,2,40,1,0,0,0,
+  	4,51,1,0,0,0,6,60,1,0,0,0,8,62,1,0,0,0,10,84,1,0,0,0,12,94,1,0,0,0,14,
+  	105,1,0,0,0,16,142,1,0,0,0,18,158,1,0,0,0,20,175,1,0,0,0,22,194,1,0,0,
+  	0,24,196,1,0,0,0,26,200,1,0,0,0,28,229,1,0,0,0,30,31,3,2,1,0,31,32,5,
+  	0,0,1,32,39,1,0,0,0,33,34,3,2,1,0,34,35,5,19,0,0,35,36,3,2,1,0,36,37,
+  	5,0,0,1,37,39,1,0,0,0,38,30,1,0,0,0,38,33,1,0,0,0,39,1,1,0,0,0,40,41,
+  	6,1,-1,0,41,42,3,4,2,0,42,48,1,0,0,0,43,44,10,1,0,0,44,45,7,0,0,0,45,
+  	47,3,2,1,2,46,43,1,0,0,0,47,50,1,0,0,0,48,46,1,0,0,0,48,49,1,0,0,0,49,
+  	3,1,0,0,0,50,48,1,0,0,0,51,55,3,8,4,0,52,53,5,12,0,0,53,54,5,20,0,0,54,
+  	56,4,2,1,1,55,52,1,0,0,0,55,56,1,0,0,0,56,58,1,0,0,0,57,59,3,6,3,0,58,
+  	57,1,0,0,0,58,59,1,0,0,0,59,5,1,0,0,0,60,61,7,1,0,0,61,7,1,0,0,0,62,63,
+  	6,4,-1,0,63,64,3,10,5,0,64,70,1,0,0,0,65,66,10,2,0,0,66,67,5,18,0,0,67,
+  	69,3,10,5,0,68,65,1,0,0,0,69,72,1,0,0,0,70,68,1,0,0,0,70,71,1,0,0,0,71,
+  	9,1,0,0,0,72,70,1,0,0,0,73,74,6,5,-1,0,74,75,5,8,0,0,75,76,3,12,6,0,76,
+  	77,5,17,0,0,77,85,1,0,0,0,78,79,5,8,0,0,79,80,3,12,6,0,80,81,5,4,0,0,
+  	81,82,3,20,10,0,82,83,5,17,0,0,83,85,1,0,0,0,84,73,1,0,0,0,84,78,1,0,
+  	0,0,85,91,1,0,0,0,86,87,10,3,0,0,87,88,5,24,0,0,88,90,3,10,5,4,89,86,
+  	1,0,0,0,90,93,1,0,0,0,91,89,1,0,0,0,91,92,1,0,0,0,92,11,1,0,0,0,93,91,
+  	1,0,0,0,94,95,6,6,-1,0,95,96,3,14,7,0,96,102,1,0,0,0,97,98,10,1,0,0,98,
+  	99,5,3,0,0,99,101,3,14,7,0,100,97,1,0,0,0,101,104,1,0,0,0,102,100,1,0,
+  	0,0,102,103,1,0,0,0,103,13,1,0,0,0,104,102,1,0,0,0,105,106,6,7,-1,0,106,
+  	107,3,16,8,0,107,113,1,0,0,0,108,109,10,1,0,0,109,110,7,2,0,0,110,112,
+  	3,16,8,0,111,108,1,0,0,0,112,115,1,0,0,0,113,111,1,0,0,0,113,114,1,0,
+  	0,0,114,15,1,0,0,0,115,113,1,0,0,0,116,118,3,18,9,0,117,116,1,0,0,0,117,
+  	118,1,0,0,0,118,119,1,0,0,0,119,120,5,2,0,0,120,121,5,20,0,0,121,143,
+  	5,15,0,0,122,124,3,18,9,0,123,122,1,0,0,0,123,124,1,0,0,0,124,125,1,0,
+  	0,0,125,126,5,23,0,0,126,127,3,20,10,0,127,128,5,2,0,0,128,129,5,20,0,
+  	0,129,130,5,15,0,0,130,143,1,0,0,0,131,132,5,22,0,0,132,133,5,2,0,0,133,
+  	134,5,20,0,0,134,143,5,15,0,0,135,136,5,22,0,0,136,137,5,23,0,0,137,138,
+  	3,20,10,0,138,139,5,2,0,0,139,140,5,20,0,0,140,141,5,15,0,0,141,143,1,
+  	0,0,0,142,117,1,0,0,0,142,123,1,0,0,0,142,131,1,0,0,0,142,135,1,0,0,0,
+  	143,17,1,0,0,0,144,145,6,9,-1,0,145,146,5,22,0,0,146,159,3,18,9,6,147,
+  	148,5,7,0,0,148,149,3,18,9,0,149,150,5,16,0,0,150,159,1,0,0,0,151,152,
+  	5,20,0,0,152,153,5,7,0,0,153,154,3,18,9,0,154,155,5,16,0,0,155,156,4,
+  	9,6,1,156,159,1,0,0,0,157,159,5,20,0,0,158,144,1,0,0,0,158,147,1,0,0,
+  	0,158,151,1,0,0,0,158,157,1,0,0,0,159,172,1,0,0,0,160,161,10,5,0,0,161,
+  	162,7,3,0,0,162,171,3,18,9,6,163,164,10,4,0,0,164,165,7,2,0,0,165,171,
+  	3,18,9,5,166,167,10,7,0,0,167,168,5,12,0,0,168,169,5,20,0,0,169,171,4,
+  	9,10,1,170,160,1,0,0,0,170,163,1,0,0,0,170,166,1,0,0,0,171,174,1,0,0,
+  	0,172,170,1,0,0,0,172,173,1,0,0,0,173,19,1,0,0,0,174,172,1,0,0,0,175,
+  	176,6,10,-1,0,176,177,3,22,11,0,177,183,1,0,0,0,178,179,10,1,0,0,179,
+  	180,5,3,0,0,180,182,3,22,11,0,181,178,1,0,0,0,182,185,1,0,0,0,183,181,
+  	1,0,0,0,183,184,1,0,0,0,184,21,1,0,0,0,185,183,1,0,0,0,186,187,5,2,0,
+  	0,187,188,5,20,0,0,188,189,5,2,0,0,189,190,5,6,0,0,190,191,5,20,0,0,191,
+  	195,4,11,12,1,192,195,3,24,12,0,193,195,3,26,13,0,194,186,1,0,0,0,194,
+  	192,1,0,0,0,194,193,1,0,0,0,195,23,1,0,0,0,196,197,3,18,9,0,197,198,5,
+  	6,0,0,198,199,3,18,9,0,199,25,1,0,0,0,200,201,3,18,9,0,201,202,5,10,0,
+  	0,202,203,3,18,9,0,203,27,1,0,0,0,204,205,6,14,-1,0,205,230,3,24,12,0,
+  	206,230,3,26,13,0,207,208,3,18,9,0,208,209,5,29,0,0,209,210,3,18,9,0,
+  	210,230,1,0,0,0,211,212,3,18,9,0,212,213,5,30,0,0,213,214,3,18,9,0,214,
+  	230,1,0,0,0,215,216,3,18,9,0,216,217,5,15,0,0,217,218,3,18,9,0,218,230,
+  	1,0,0,0,219,220,3,18,9,0,220,221,5,31,0,0,221,222,3,18,9,0,222,230,1,
+  	0,0,0,223,224,5,28,0,0,224,230,3,28,14,4,225,226,5,7,0,0,226,227,3,28,
+  	14,0,227,228,5,16,0,0,228,230,1,0,0,0,229,204,1,0,0,0,229,206,1,0,0,0,
+  	229,207,1,0,0,0,229,211,1,0,0,0,229,215,1,0,0,0,229,219,1,0,0,0,229,223,
+  	1,0,0,0,229,225,1,0,0,0,230,239,1,0,0,0,231,232,10,3,0,0,232,233,5,26,
+  	0,0,233,238,3,28,14,4,234,235,10,2,0,0,235,236,5,27,0,0,236,238,3,28,
+  	14,3,237,231,1,0,0,0,237,234,1,0,0,0,238,241,1,0,0,0,239,237,1,0,0,0,
+  	239,240,1,0,0,0,240,29,1,0,0,0,241,239,1,0,0,0,20,38,48,55,58,70,84,91,
+  	102,113,117,123,142,158,170,172,183,194,229,237,239
   };
   staticData->serializedATN = antlr4::atn::SerializedATNView(serializedATNSegment, sizeof(serializedATNSegment) / sizeof(serializedATNSegment[0]));
 
@@ -252,27 +255,27 @@ ExtendedDiracParser::ExprContext* ExtendedDiracParser::expr() {
     exitRule();
   });
   try {
-    setState(34);
+    setState(38);
     _errHandler->sync(this);
     switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 0, _ctx)) {
     case 1: {
       enterOuterAlt(_localctx, 1);
-      setState(26);
+      setState(30);
       tset(0);
-      setState(27);
+      setState(31);
       match(ExtendedDiracParser::EOF);
       break;
     }
 
     case 2: {
       enterOuterAlt(_localctx, 2);
-      setState(29);
+      setState(33);
       tset(0);
-      setState(30);
+      setState(34);
       match(ExtendedDiracParser::SETMINUS);
-      setState(31);
+      setState(35);
       tset(0);
-      setState(32);
+      setState(36);
       match(ExtendedDiracParser::EOF);
       break;
     }
@@ -297,20 +300,8 @@ ExtendedDiracParser::TsetContext::TsetContext(ParserRuleContext *parent, size_t 
   : ParserRuleContext(parent, invokingState) {
 }
 
-ExtendedDiracParser::ScsetContext* ExtendedDiracParser::TsetContext::scset() {
-  return getRuleContext<ExtendedDiracParser::ScsetContext>(0);
-}
-
-ExtendedDiracParser::SetContext* ExtendedDiracParser::TsetContext::set() {
-  return getRuleContext<ExtendedDiracParser::SetContext>(0);
-}
-
-tree::TerminalNode* ExtendedDiracParser::TsetContext::POWER() {
-  return getToken(ExtendedDiracParser::POWER, 0);
-}
-
-tree::TerminalNode* ExtendedDiracParser::TsetContext::STR() {
-  return getToken(ExtendedDiracParser::STR, 0);
+ExtendedDiracParser::LabeledContext* ExtendedDiracParser::TsetContext::labeled() {
+  return getRuleContext<ExtendedDiracParser::LabeledContext>(0);
 }
 
 std::vector<ExtendedDiracParser::TsetContext *> ExtendedDiracParser::TsetContext::tset() {
@@ -380,35 +371,12 @@ ExtendedDiracParser::TsetContext* ExtendedDiracParser::tset(int precedence) {
   try {
     size_t alt;
     enterOuterAlt(_localctx, 1);
-    setState(43);
-    _errHandler->sync(this);
-    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 1, _ctx)) {
-    case 1: {
-      setState(37);
-      scset(0);
-      break;
-    }
-
-    case 2: {
-      setState(38);
-      set(0);
-      setState(39);
-      match(ExtendedDiracParser::POWER);
-      setState(40);
-      antlrcpp::downCast<TsetContext *>(_localctx)->N = match(ExtendedDiracParser::STR);
-      setState(41);
-
-      if (!( isNonZero((antlrcpp::downCast<TsetContext *>(_localctx)->N != nullptr ? antlrcpp::downCast<TsetContext *>(_localctx)->N->getText() : "")) )) throw FailedPredicateException(this, " isNonZero($N.text) ");
-      break;
-    }
-
-    default:
-      break;
-    }
+    setState(41);
+    labeled();
     _ctx->stop = _input->LT(-1);
-    setState(50);
+    setState(48);
     _errHandler->sync(this);
-    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 2, _ctx);
+    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 1, _ctx);
     while (alt != 2 && alt != atn::ATN::INVALID_ALT_NUMBER) {
       if (alt == 1) {
         if (!_parseListeners.empty())
@@ -416,10 +384,10 @@ ExtendedDiracParser::TsetContext* ExtendedDiracParser::tset(int precedence) {
         previousContext = _localctx;
         _localctx = _tracker.createInstance<TsetContext>(parentContext, parentState);
         pushNewRecursionContext(_localctx, startState, RuleTset);
-        setState(45);
+        setState(43);
 
         if (!(precpred(_ctx, 1))) throw FailedPredicateException(this, "precpred(_ctx, 1)");
-        setState(46);
+        setState(44);
         _la = _input->LA(1);
         if (!(_la == ExtendedDiracParser::MUL
 
@@ -430,12 +398,12 @@ ExtendedDiracParser::TsetContext* ExtendedDiracParser::tset(int precedence) {
           _errHandler->reportMatch(this);
           consume();
         }
-        setState(47);
+        setState(45);
         tset(2); 
       }
-      setState(52);
+      setState(50);
       _errHandler->sync(this);
-      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 2, _ctx);
+      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 1, _ctx);
     }
   }
   catch (RecognitionException &e) {
@@ -443,6 +411,185 @@ ExtendedDiracParser::TsetContext* ExtendedDiracParser::tset(int precedence) {
     _localctx->exception = std::current_exception();
     _errHandler->recover(this, _localctx->exception);
   }
+  return _localctx;
+}
+
+//----------------- LabeledContext ------------------------------------------------------------------
+
+ExtendedDiracParser::LabeledContext::LabeledContext(ParserRuleContext *parent, size_t invokingState)
+  : ParserRuleContext(parent, invokingState) {
+}
+
+ExtendedDiracParser::ScsetContext* ExtendedDiracParser::LabeledContext::scset() {
+  return getRuleContext<ExtendedDiracParser::ScsetContext>(0);
+}
+
+tree::TerminalNode* ExtendedDiracParser::LabeledContext::POWER() {
+  return getToken(ExtendedDiracParser::POWER, 0);
+}
+
+ExtendedDiracParser::QubitNameContext* ExtendedDiracParser::LabeledContext::qubitName() {
+  return getRuleContext<ExtendedDiracParser::QubitNameContext>(0);
+}
+
+tree::TerminalNode* ExtendedDiracParser::LabeledContext::STR() {
+  return getToken(ExtendedDiracParser::STR, 0);
+}
+
+
+size_t ExtendedDiracParser::LabeledContext::getRuleIndex() const {
+  return ExtendedDiracParser::RuleLabeled;
+}
+
+void ExtendedDiracParser::LabeledContext::enterRule(tree::ParseTreeListener *listener) {
+  auto parserListener = dynamic_cast<ExtendedDiracParserListener *>(listener);
+  if (parserListener != nullptr)
+    parserListener->enterLabeled(this);
+}
+
+void ExtendedDiracParser::LabeledContext::exitRule(tree::ParseTreeListener *listener) {
+  auto parserListener = dynamic_cast<ExtendedDiracParserListener *>(listener);
+  if (parserListener != nullptr)
+    parserListener->exitLabeled(this);
+}
+
+
+std::any ExtendedDiracParser::LabeledContext::accept(tree::ParseTreeVisitor *visitor) {
+  if (auto parserVisitor = dynamic_cast<ExtendedDiracParserVisitor*>(visitor))
+    return parserVisitor->visitLabeled(this);
+  else
+    return visitor->visitChildren(this);
+}
+
+ExtendedDiracParser::LabeledContext* ExtendedDiracParser::labeled() {
+  LabeledContext *_localctx = _tracker.createInstance<LabeledContext>(_ctx, getState());
+  enterRule(_localctx, 4, ExtendedDiracParser::RuleLabeled);
+
+#if __cplusplus > 201703L
+  auto onExit = finally([=, this] {
+#else
+  auto onExit = finally([=] {
+#endif
+    exitRule();
+  });
+  try {
+    enterOuterAlt(_localctx, 1);
+    setState(51);
+    scset(0);
+    setState(55);
+    _errHandler->sync(this);
+
+    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 2, _ctx)) {
+    case 1: {
+      setState(52);
+      match(ExtendedDiracParser::POWER);
+      setState(53);
+      antlrcpp::downCast<LabeledContext *>(_localctx)->N = match(ExtendedDiracParser::STR);
+      setState(54);
+
+      if (!( isNonZero((antlrcpp::downCast<LabeledContext *>(_localctx)->N != nullptr ? antlrcpp::downCast<LabeledContext *>(_localctx)->N->getText() : "")) )) throw FailedPredicateException(this, " isNonZero($N.text) ");
+      break;
+    }
+
+    default:
+      break;
+    }
+    setState(58);
+    _errHandler->sync(this);
+
+    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 3, _ctx)) {
+    case 1: {
+      setState(57);
+      qubitName();
+      break;
+    }
+
+    default:
+      break;
+    }
+   
+  }
+  catch (RecognitionException &e) {
+    _errHandler->reportError(this, e);
+    _localctx->exception = std::current_exception();
+    _errHandler->recover(this, _localctx->exception);
+  }
+
+  return _localctx;
+}
+
+//----------------- QubitNameContext ------------------------------------------------------------------
+
+ExtendedDiracParser::QubitNameContext::QubitNameContext(ParserRuleContext *parent, size_t invokingState)
+  : ParserRuleContext(parent, invokingState) {
+}
+
+tree::TerminalNode* ExtendedDiracParser::QubitNameContext::STR() {
+  return getToken(ExtendedDiracParser::STR, 0);
+}
+
+tree::TerminalNode* ExtendedDiracParser::QubitNameContext::LABEL() {
+  return getToken(ExtendedDiracParser::LABEL, 0);
+}
+
+
+size_t ExtendedDiracParser::QubitNameContext::getRuleIndex() const {
+  return ExtendedDiracParser::RuleQubitName;
+}
+
+void ExtendedDiracParser::QubitNameContext::enterRule(tree::ParseTreeListener *listener) {
+  auto parserListener = dynamic_cast<ExtendedDiracParserListener *>(listener);
+  if (parserListener != nullptr)
+    parserListener->enterQubitName(this);
+}
+
+void ExtendedDiracParser::QubitNameContext::exitRule(tree::ParseTreeListener *listener) {
+  auto parserListener = dynamic_cast<ExtendedDiracParserListener *>(listener);
+  if (parserListener != nullptr)
+    parserListener->exitQubitName(this);
+}
+
+
+std::any ExtendedDiracParser::QubitNameContext::accept(tree::ParseTreeVisitor *visitor) {
+  if (auto parserVisitor = dynamic_cast<ExtendedDiracParserVisitor*>(visitor))
+    return parserVisitor->visitQubitName(this);
+  else
+    return visitor->visitChildren(this);
+}
+
+ExtendedDiracParser::QubitNameContext* ExtendedDiracParser::qubitName() {
+  QubitNameContext *_localctx = _tracker.createInstance<QubitNameContext>(_ctx, getState());
+  enterRule(_localctx, 6, ExtendedDiracParser::RuleQubitName);
+  size_t _la = 0;
+
+#if __cplusplus > 201703L
+  auto onExit = finally([=, this] {
+#else
+  auto onExit = finally([=] {
+#endif
+    exitRule();
+  });
+  try {
+    enterOuterAlt(_localctx, 1);
+    setState(60);
+    _la = _input->LA(1);
+    if (!(_la == ExtendedDiracParser::STR
+
+    || _la == ExtendedDiracParser::LABEL)) {
+    _errHandler->recoverInline(this);
+    }
+    else {
+      _errHandler->reportMatch(this);
+      consume();
+    }
+   
+  }
+  catch (RecognitionException &e) {
+    _errHandler->reportError(this, e);
+    _localctx->exception = std::current_exception();
+    _errHandler->recover(this, _localctx->exception);
+  }
+
   return _localctx;
 }
 
@@ -500,8 +647,8 @@ ExtendedDiracParser::ScsetContext* ExtendedDiracParser::scset(int precedence) {
   ExtendedDiracParser::ScsetContext *_localctx = _tracker.createInstance<ScsetContext>(_ctx, parentState);
   ExtendedDiracParser::ScsetContext *previousContext = _localctx;
   (void)previousContext; // Silence compiler, in case the context is not used by generated code.
-  size_t startState = 4;
-  enterRecursionRule(_localctx, 4, ExtendedDiracParser::RuleScset, precedence);
+  size_t startState = 8;
+  enterRecursionRule(_localctx, 8, ExtendedDiracParser::RuleScset, precedence);
 
     
 
@@ -515,12 +662,12 @@ ExtendedDiracParser::ScsetContext* ExtendedDiracParser::scset(int precedence) {
   try {
     size_t alt;
     enterOuterAlt(_localctx, 1);
-    setState(54);
+    setState(63);
     set(0);
     _ctx->stop = _input->LT(-1);
-    setState(61);
+    setState(70);
     _errHandler->sync(this);
-    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 3, _ctx);
+    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 4, _ctx);
     while (alt != 2 && alt != atn::ATN::INVALID_ALT_NUMBER) {
       if (alt == 1) {
         if (!_parseListeners.empty())
@@ -528,17 +675,17 @@ ExtendedDiracParser::ScsetContext* ExtendedDiracParser::scset(int precedence) {
         previousContext = _localctx;
         _localctx = _tracker.createInstance<ScsetContext>(parentContext, parentState);
         pushNewRecursionContext(_localctx, startState, RuleScset);
-        setState(56);
+        setState(65);
 
         if (!(precpred(_ctx, 2))) throw FailedPredicateException(this, "precpred(_ctx, 2)");
-        setState(57);
+        setState(66);
         match(ExtendedDiracParser::SEMICOLON);
-        setState(58);
+        setState(67);
         set(0); 
       }
-      setState(63);
+      setState(72);
       _errHandler->sync(this);
-      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 3, _ctx);
+      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 4, _ctx);
     }
   }
   catch (RecognitionException &e) {
@@ -623,8 +770,8 @@ ExtendedDiracParser::SetContext* ExtendedDiracParser::set(int precedence) {
   ExtendedDiracParser::SetContext *_localctx = _tracker.createInstance<SetContext>(_ctx, parentState);
   ExtendedDiracParser::SetContext *previousContext = _localctx;
   (void)previousContext; // Silence compiler, in case the context is not used by generated code.
-  size_t startState = 6;
-  enterRecursionRule(_localctx, 6, ExtendedDiracParser::RuleSet, precedence);
+  size_t startState = 10;
+  enterRecursionRule(_localctx, 10, ExtendedDiracParser::RuleSet, precedence);
 
     
 
@@ -638,29 +785,29 @@ ExtendedDiracParser::SetContext* ExtendedDiracParser::set(int precedence) {
   try {
     size_t alt;
     enterOuterAlt(_localctx, 1);
-    setState(75);
+    setState(84);
     _errHandler->sync(this);
-    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 4, _ctx)) {
+    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 5, _ctx)) {
     case 1: {
-      setState(65);
+      setState(74);
       match(ExtendedDiracParser::LEFT_BRACE);
-      setState(66);
+      setState(75);
       diracs(0);
-      setState(67);
+      setState(76);
       match(ExtendedDiracParser::RIGHT_BRACE);
       break;
     }
 
     case 2: {
-      setState(69);
+      setState(78);
       match(ExtendedDiracParser::LEFT_BRACE);
-      setState(70);
+      setState(79);
       diracs(0);
-      setState(71);
+      setState(80);
       match(ExtendedDiracParser::COLON);
-      setState(72);
+      setState(81);
       varcons(0);
-      setState(73);
+      setState(82);
       match(ExtendedDiracParser::RIGHT_BRACE);
       break;
     }
@@ -669,9 +816,9 @@ ExtendedDiracParser::SetContext* ExtendedDiracParser::set(int precedence) {
       break;
     }
     _ctx->stop = _input->LT(-1);
-    setState(82);
+    setState(91);
     _errHandler->sync(this);
-    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 5, _ctx);
+    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 6, _ctx);
     while (alt != 2 && alt != atn::ATN::INVALID_ALT_NUMBER) {
       if (alt == 1) {
         if (!_parseListeners.empty())
@@ -679,17 +826,17 @@ ExtendedDiracParser::SetContext* ExtendedDiracParser::set(int precedence) {
         previousContext = _localctx;
         _localctx = _tracker.createInstance<SetContext>(parentContext, parentState);
         pushNewRecursionContext(_localctx, startState, RuleSet);
-        setState(77);
+        setState(86);
 
         if (!(precpred(_ctx, 3))) throw FailedPredicateException(this, "precpred(_ctx, 3)");
-        setState(78);
+        setState(87);
         match(ExtendedDiracParser::UNION);
-        setState(79);
+        setState(88);
         set(4); 
       }
-      setState(84);
+      setState(93);
       _errHandler->sync(this);
-      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 5, _ctx);
+      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 6, _ctx);
     }
   }
   catch (RecognitionException &e) {
@@ -754,8 +901,8 @@ ExtendedDiracParser::DiracsContext* ExtendedDiracParser::diracs(int precedence) 
   ExtendedDiracParser::DiracsContext *_localctx = _tracker.createInstance<DiracsContext>(_ctx, parentState);
   ExtendedDiracParser::DiracsContext *previousContext = _localctx;
   (void)previousContext; // Silence compiler, in case the context is not used by generated code.
-  size_t startState = 8;
-  enterRecursionRule(_localctx, 8, ExtendedDiracParser::RuleDiracs, precedence);
+  size_t startState = 12;
+  enterRecursionRule(_localctx, 12, ExtendedDiracParser::RuleDiracs, precedence);
 
     
 
@@ -769,12 +916,12 @@ ExtendedDiracParser::DiracsContext* ExtendedDiracParser::diracs(int precedence) 
   try {
     size_t alt;
     enterOuterAlt(_localctx, 1);
-    setState(86);
+    setState(95);
     dirac(0);
     _ctx->stop = _input->LT(-1);
-    setState(93);
+    setState(102);
     _errHandler->sync(this);
-    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 6, _ctx);
+    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 7, _ctx);
     while (alt != 2 && alt != atn::ATN::INVALID_ALT_NUMBER) {
       if (alt == 1) {
         if (!_parseListeners.empty())
@@ -782,17 +929,17 @@ ExtendedDiracParser::DiracsContext* ExtendedDiracParser::diracs(int precedence) 
         previousContext = _localctx;
         _localctx = _tracker.createInstance<DiracsContext>(parentContext, parentState);
         pushNewRecursionContext(_localctx, startState, RuleDiracs);
-        setState(88);
+        setState(97);
 
         if (!(precpred(_ctx, 1))) throw FailedPredicateException(this, "precpred(_ctx, 1)");
-        setState(89);
+        setState(98);
         match(ExtendedDiracParser::COMMA);
-        setState(90);
+        setState(99);
         dirac(0); 
       }
-      setState(95);
+      setState(104);
       _errHandler->sync(this);
-      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 6, _ctx);
+      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 7, _ctx);
     }
   }
   catch (RecognitionException &e) {
@@ -861,8 +1008,8 @@ ExtendedDiracParser::DiracContext* ExtendedDiracParser::dirac(int precedence) {
   ExtendedDiracParser::DiracContext *_localctx = _tracker.createInstance<DiracContext>(_ctx, parentState);
   ExtendedDiracParser::DiracContext *previousContext = _localctx;
   (void)previousContext; // Silence compiler, in case the context is not used by generated code.
-  size_t startState = 10;
-  enterRecursionRule(_localctx, 10, ExtendedDiracParser::RuleDirac, precedence);
+  size_t startState = 14;
+  enterRecursionRule(_localctx, 14, ExtendedDiracParser::RuleDirac, precedence);
 
     size_t _la = 0;
 
@@ -876,12 +1023,12 @@ ExtendedDiracParser::DiracContext* ExtendedDiracParser::dirac(int precedence) {
   try {
     size_t alt;
     enterOuterAlt(_localctx, 1);
-    setState(97);
+    setState(106);
     term();
     _ctx->stop = _input->LT(-1);
-    setState(104);
+    setState(113);
     _errHandler->sync(this);
-    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 7, _ctx);
+    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 8, _ctx);
     while (alt != 2 && alt != atn::ATN::INVALID_ALT_NUMBER) {
       if (alt == 1) {
         if (!_parseListeners.empty())
@@ -889,10 +1036,10 @@ ExtendedDiracParser::DiracContext* ExtendedDiracParser::dirac(int precedence) {
         previousContext = _localctx;
         _localctx = _tracker.createInstance<DiracContext>(parentContext, parentState);
         pushNewRecursionContext(_localctx, startState, RuleDirac);
-        setState(99);
+        setState(108);
 
         if (!(precpred(_ctx, 1))) throw FailedPredicateException(this, "precpred(_ctx, 1)");
-        setState(100);
+        setState(109);
         _la = _input->LA(1);
         if (!(_la == ExtendedDiracParser::ADD
 
@@ -903,12 +1050,12 @@ ExtendedDiracParser::DiracContext* ExtendedDiracParser::dirac(int precedence) {
           _errHandler->reportMatch(this);
           consume();
         }
-        setState(101);
+        setState(110);
         term(); 
       }
-      setState(106);
+      setState(115);
       _errHandler->sync(this);
-      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 7, _ctx);
+      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 8, _ctx);
     }
   }
   catch (RecognitionException &e) {
@@ -980,7 +1127,7 @@ std::any ExtendedDiracParser::TermContext::accept(tree::ParseTreeVisitor *visito
 
 ExtendedDiracParser::TermContext* ExtendedDiracParser::term() {
   TermContext *_localctx = _tracker.createInstance<TermContext>(_ctx, getState());
-  enterRule(_localctx, 12, ExtendedDiracParser::RuleTerm);
+  enterRule(_localctx, 16, ExtendedDiracParser::RuleTerm);
   size_t _la = 0;
 
 #if __cplusplus > 201703L
@@ -991,79 +1138,79 @@ ExtendedDiracParser::TermContext* ExtendedDiracParser::term() {
     exitRule();
   });
   try {
-    setState(133);
+    setState(142);
     _errHandler->sync(this);
-    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 10, _ctx)) {
+    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 11, _ctx)) {
     case 1: {
       enterOuterAlt(_localctx, 1);
-      setState(108);
+      setState(117);
       _errHandler->sync(this);
 
       _la = _input->LA(1);
       if ((((_la & ~ 0x3fULL) == 0) &&
-        ((1ULL << _la) & 3145856) != 0)) {
-        setState(107);
+        ((1ULL << _la) & 5243008) != 0)) {
+        setState(116);
         complex(0);
       }
-      setState(110);
+      setState(119);
       match(ExtendedDiracParser::BAR);
-      setState(111);
+      setState(120);
       antlrcpp::downCast<TermContext *>(_localctx)->VStr = match(ExtendedDiracParser::STR);
-      setState(112);
+      setState(121);
       match(ExtendedDiracParser::RIGHT_ANGLE_BRACKET);
       break;
     }
 
     case 2: {
       enterOuterAlt(_localctx, 2);
-      setState(114);
+      setState(123);
       _errHandler->sync(this);
 
       _la = _input->LA(1);
       if ((((_la & ~ 0x3fULL) == 0) &&
-        ((1ULL << _la) & 3145856) != 0)) {
-        setState(113);
+        ((1ULL << _la) & 5243008) != 0)) {
+        setState(122);
         complex(0);
       }
-      setState(116);
+      setState(125);
       match(ExtendedDiracParser::SUM);
-      setState(117);
+      setState(126);
       varcons(0);
-      setState(118);
+      setState(127);
       match(ExtendedDiracParser::BAR);
-      setState(119);
+      setState(128);
       antlrcpp::downCast<TermContext *>(_localctx)->VStr = match(ExtendedDiracParser::STR);
-      setState(120);
+      setState(129);
       match(ExtendedDiracParser::RIGHT_ANGLE_BRACKET);
       break;
     }
 
     case 3: {
       enterOuterAlt(_localctx, 3);
-      setState(122);
+      setState(131);
       match(ExtendedDiracParser::SUB);
-      setState(123);
+      setState(132);
       match(ExtendedDiracParser::BAR);
-      setState(124);
+      setState(133);
       antlrcpp::downCast<TermContext *>(_localctx)->VStr = match(ExtendedDiracParser::STR);
-      setState(125);
+      setState(134);
       match(ExtendedDiracParser::RIGHT_ANGLE_BRACKET);
       break;
     }
 
     case 4: {
       enterOuterAlt(_localctx, 4);
-      setState(126);
+      setState(135);
       match(ExtendedDiracParser::SUB);
-      setState(127);
+      setState(136);
       match(ExtendedDiracParser::SUM);
-      setState(128);
+      setState(137);
       varcons(0);
-      setState(129);
+      setState(138);
       match(ExtendedDiracParser::BAR);
-      setState(130);
+      setState(139);
       antlrcpp::downCast<TermContext *>(_localctx)->VStr = match(ExtendedDiracParser::STR);
-      setState(131);
+      setState(140);
       match(ExtendedDiracParser::RIGHT_ANGLE_BRACKET);
       break;
     }
@@ -1164,8 +1311,8 @@ ExtendedDiracParser::ComplexContext* ExtendedDiracParser::complex(int precedence
   ExtendedDiracParser::ComplexContext *_localctx = _tracker.createInstance<ComplexContext>(_ctx, parentState);
   ExtendedDiracParser::ComplexContext *previousContext = _localctx;
   (void)previousContext; // Silence compiler, in case the context is not used by generated code.
-  size_t startState = 14;
-  enterRecursionRule(_localctx, 14, ExtendedDiracParser::RuleComplex, precedence);
+  size_t startState = 18;
+  enterRecursionRule(_localctx, 18, ExtendedDiracParser::RuleComplex, precedence);
 
     size_t _la = 0;
 
@@ -1179,44 +1326,44 @@ ExtendedDiracParser::ComplexContext* ExtendedDiracParser::complex(int precedence
   try {
     size_t alt;
     enterOuterAlt(_localctx, 1);
-    setState(149);
+    setState(158);
     _errHandler->sync(this);
-    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 11, _ctx)) {
+    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 12, _ctx)) {
     case 1: {
-      setState(136);
+      setState(145);
       antlrcpp::downCast<ComplexContext *>(_localctx)->sub = match(ExtendedDiracParser::SUB);
-      setState(137);
+      setState(146);
       complex(6);
       break;
     }
 
     case 2: {
-      setState(138);
+      setState(147);
       match(ExtendedDiracParser::LEFT_PARENTHESIS);
-      setState(139);
+      setState(148);
       complex(0);
-      setState(140);
+      setState(149);
       match(ExtendedDiracParser::RIGHT_PARENTHESIS);
       break;
     }
 
     case 3: {
-      setState(142);
+      setState(151);
       antlrcpp::downCast<ComplexContext *>(_localctx)->func = match(ExtendedDiracParser::STR);
-      setState(143);
+      setState(152);
       match(ExtendedDiracParser::LEFT_PARENTHESIS);
-      setState(144);
+      setState(153);
       complex(0);
-      setState(145);
+      setState(154);
       match(ExtendedDiracParser::RIGHT_PARENTHESIS);
-      setState(146);
+      setState(155);
 
       if (!( (antlrcpp::downCast<ComplexContext *>(_localctx)->func != nullptr ? antlrcpp::downCast<ComplexContext *>(_localctx)->func->getText() : "") == "real" || (antlrcpp::downCast<ComplexContext *>(_localctx)->func != nullptr ? antlrcpp::downCast<ComplexContext *>(_localctx)->func->getText() : "") == "imag" || (antlrcpp::downCast<ComplexContext *>(_localctx)->func != nullptr ? antlrcpp::downCast<ComplexContext *>(_localctx)->func->getText() : "") == "eipi" || (antlrcpp::downCast<ComplexContext *>(_localctx)->func != nullptr ? antlrcpp::downCast<ComplexContext *>(_localctx)->func->getText() : "") == "ei2pi" )) throw FailedPredicateException(this, " $func.text == \"real\" || $func.text == \"imag\" || $func.text == \"eipi\" || $func.text == \"ei2pi\" ");
       break;
     }
 
     case 4: {
-      setState(148);
+      setState(157);
       antlrcpp::downCast<ComplexContext *>(_localctx)->var = match(ExtendedDiracParser::STR);
       break;
     }
@@ -1225,24 +1372,24 @@ ExtendedDiracParser::ComplexContext* ExtendedDiracParser::complex(int precedence
       break;
     }
     _ctx->stop = _input->LT(-1);
-    setState(163);
+    setState(172);
     _errHandler->sync(this);
-    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 13, _ctx);
+    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 14, _ctx);
     while (alt != 2 && alt != atn::ATN::INVALID_ALT_NUMBER) {
       if (alt == 1) {
         if (!_parseListeners.empty())
           triggerExitRuleEvent();
         previousContext = _localctx;
-        setState(161);
+        setState(170);
         _errHandler->sync(this);
-        switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 12, _ctx)) {
+        switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 13, _ctx)) {
         case 1: {
           _localctx = _tracker.createInstance<ComplexContext>(parentContext, parentState);
           pushNewRecursionContext(_localctx, startState, RuleComplex);
-          setState(151);
+          setState(160);
 
           if (!(precpred(_ctx, 5))) throw FailedPredicateException(this, "precpred(_ctx, 5)");
-          setState(152);
+          setState(161);
           antlrcpp::downCast<ComplexContext *>(_localctx)->op = _input->LT(1);
           _la = _input->LA(1);
           if (!(_la == ExtendedDiracParser::DIV
@@ -1254,7 +1401,7 @@ ExtendedDiracParser::ComplexContext* ExtendedDiracParser::complex(int precedence
             _errHandler->reportMatch(this);
             consume();
           }
-          setState(153);
+          setState(162);
           complex(6);
           break;
         }
@@ -1262,10 +1409,10 @@ ExtendedDiracParser::ComplexContext* ExtendedDiracParser::complex(int precedence
         case 2: {
           _localctx = _tracker.createInstance<ComplexContext>(parentContext, parentState);
           pushNewRecursionContext(_localctx, startState, RuleComplex);
-          setState(154);
+          setState(163);
 
           if (!(precpred(_ctx, 4))) throw FailedPredicateException(this, "precpred(_ctx, 4)");
-          setState(155);
+          setState(164);
           antlrcpp::downCast<ComplexContext *>(_localctx)->op = _input->LT(1);
           _la = _input->LA(1);
           if (!(_la == ExtendedDiracParser::ADD
@@ -1277,7 +1424,7 @@ ExtendedDiracParser::ComplexContext* ExtendedDiracParser::complex(int precedence
             _errHandler->reportMatch(this);
             consume();
           }
-          setState(156);
+          setState(165);
           complex(5);
           break;
         }
@@ -1285,14 +1432,14 @@ ExtendedDiracParser::ComplexContext* ExtendedDiracParser::complex(int precedence
         case 3: {
           _localctx = _tracker.createInstance<ComplexContext>(parentContext, parentState);
           pushNewRecursionContext(_localctx, startState, RuleComplex);
-          setState(157);
+          setState(166);
 
           if (!(precpred(_ctx, 7))) throw FailedPredicateException(this, "precpred(_ctx, 7)");
-          setState(158);
+          setState(167);
           match(ExtendedDiracParser::POWER);
-          setState(159);
+          setState(168);
           antlrcpp::downCast<ComplexContext *>(_localctx)->n = match(ExtendedDiracParser::STR);
-          setState(160);
+          setState(169);
 
           if (!( areAllDigits((antlrcpp::downCast<ComplexContext *>(_localctx)->n != nullptr ? antlrcpp::downCast<ComplexContext *>(_localctx)->n->getText() : "")) )) throw FailedPredicateException(this, " areAllDigits($n.text) ");
           break;
@@ -1302,9 +1449,9 @@ ExtendedDiracParser::ComplexContext* ExtendedDiracParser::complex(int precedence
           break;
         } 
       }
-      setState(165);
+      setState(174);
       _errHandler->sync(this);
-      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 13, _ctx);
+      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 14, _ctx);
     }
   }
   catch (RecognitionException &e) {
@@ -1369,8 +1516,8 @@ ExtendedDiracParser::VarconsContext* ExtendedDiracParser::varcons(int precedence
   ExtendedDiracParser::VarconsContext *_localctx = _tracker.createInstance<VarconsContext>(_ctx, parentState);
   ExtendedDiracParser::VarconsContext *previousContext = _localctx;
   (void)previousContext; // Silence compiler, in case the context is not used by generated code.
-  size_t startState = 16;
-  enterRecursionRule(_localctx, 16, ExtendedDiracParser::RuleVarcons, precedence);
+  size_t startState = 20;
+  enterRecursionRule(_localctx, 20, ExtendedDiracParser::RuleVarcons, precedence);
 
     
 
@@ -1384,12 +1531,12 @@ ExtendedDiracParser::VarconsContext* ExtendedDiracParser::varcons(int precedence
   try {
     size_t alt;
     enterOuterAlt(_localctx, 1);
-    setState(167);
+    setState(176);
     varcon();
     _ctx->stop = _input->LT(-1);
-    setState(174);
+    setState(183);
     _errHandler->sync(this);
-    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 14, _ctx);
+    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 15, _ctx);
     while (alt != 2 && alt != atn::ATN::INVALID_ALT_NUMBER) {
       if (alt == 1) {
         if (!_parseListeners.empty())
@@ -1397,17 +1544,17 @@ ExtendedDiracParser::VarconsContext* ExtendedDiracParser::varcons(int precedence
         previousContext = _localctx;
         _localctx = _tracker.createInstance<VarconsContext>(parentContext, parentState);
         pushNewRecursionContext(_localctx, startState, RuleVarcons);
-        setState(169);
+        setState(178);
 
         if (!(precpred(_ctx, 1))) throw FailedPredicateException(this, "precpred(_ctx, 1)");
-        setState(170);
+        setState(179);
         match(ExtendedDiracParser::COMMA);
-        setState(171);
+        setState(180);
         varcon(); 
       }
-      setState(176);
+      setState(185);
       _errHandler->sync(this);
-      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 14, _ctx);
+      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 15, _ctx);
     }
   }
   catch (RecognitionException &e) {
@@ -1479,7 +1626,7 @@ std::any ExtendedDiracParser::VarconContext::accept(tree::ParseTreeVisitor *visi
 
 ExtendedDiracParser::VarconContext* ExtendedDiracParser::varcon() {
   VarconContext *_localctx = _tracker.createInstance<VarconContext>(_ctx, getState());
-  enterRule(_localctx, 18, ExtendedDiracParser::RuleVarcon);
+  enterRule(_localctx, 22, ExtendedDiracParser::RuleVarcon);
 
 #if __cplusplus > 201703L
   auto onExit = finally([=, this] {
@@ -1489,22 +1636,22 @@ ExtendedDiracParser::VarconContext* ExtendedDiracParser::varcon() {
     exitRule();
   });
   try {
-    setState(185);
+    setState(194);
     _errHandler->sync(this);
-    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 15, _ctx)) {
+    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 16, _ctx)) {
     case 1: {
       enterOuterAlt(_localctx, 1);
-      setState(177);
+      setState(186);
       match(ExtendedDiracParser::BAR);
-      setState(178);
+      setState(187);
       antlrcpp::downCast<VarconContext *>(_localctx)->V = match(ExtendedDiracParser::STR);
-      setState(179);
+      setState(188);
       match(ExtendedDiracParser::BAR);
-      setState(180);
+      setState(189);
       match(ExtendedDiracParser::EQ);
-      setState(181);
+      setState(190);
       antlrcpp::downCast<VarconContext *>(_localctx)->N = match(ExtendedDiracParser::STR);
-      setState(182);
+      setState(191);
 
       if (!( isALowercaseLetter((antlrcpp::downCast<VarconContext *>(_localctx)->V != nullptr ? antlrcpp::downCast<VarconContext *>(_localctx)->V->getText() : "")) && isNonZero((antlrcpp::downCast<VarconContext *>(_localctx)->N != nullptr ? antlrcpp::downCast<VarconContext *>(_localctx)->N->getText() : "")) )) throw FailedPredicateException(this, " isALowercaseLetter($V.text) && isNonZero($N.text) ");
       break;
@@ -1512,14 +1659,14 @@ ExtendedDiracParser::VarconContext* ExtendedDiracParser::varcon() {
 
     case 2: {
       enterOuterAlt(_localctx, 2);
-      setState(183);
+      setState(192);
       eq();
       break;
     }
 
     case 3: {
       enterOuterAlt(_localctx, 3);
-      setState(184);
+      setState(193);
       ineq();
       break;
     }
@@ -1583,7 +1730,7 @@ std::any ExtendedDiracParser::EqContext::accept(tree::ParseTreeVisitor *visitor)
 
 ExtendedDiracParser::EqContext* ExtendedDiracParser::eq() {
   EqContext *_localctx = _tracker.createInstance<EqContext>(_ctx, getState());
-  enterRule(_localctx, 20, ExtendedDiracParser::RuleEq);
+  enterRule(_localctx, 24, ExtendedDiracParser::RuleEq);
 
 #if __cplusplus > 201703L
   auto onExit = finally([=, this] {
@@ -1594,11 +1741,11 @@ ExtendedDiracParser::EqContext* ExtendedDiracParser::eq() {
   });
   try {
     enterOuterAlt(_localctx, 1);
-    setState(187);
+    setState(196);
     complex(0);
-    setState(188);
+    setState(197);
     match(ExtendedDiracParser::EQ);
-    setState(189);
+    setState(198);
     complex(0);
    
   }
@@ -1656,7 +1803,7 @@ std::any ExtendedDiracParser::IneqContext::accept(tree::ParseTreeVisitor *visito
 
 ExtendedDiracParser::IneqContext* ExtendedDiracParser::ineq() {
   IneqContext *_localctx = _tracker.createInstance<IneqContext>(_ctx, getState());
-  enterRule(_localctx, 22, ExtendedDiracParser::RuleIneq);
+  enterRule(_localctx, 26, ExtendedDiracParser::RuleIneq);
 
 #if __cplusplus > 201703L
   auto onExit = finally([=, this] {
@@ -1667,11 +1814,11 @@ ExtendedDiracParser::IneqContext* ExtendedDiracParser::ineq() {
   });
   try {
     enterOuterAlt(_localctx, 1);
-    setState(191);
+    setState(200);
     complex(0);
-    setState(192);
+    setState(201);
     match(ExtendedDiracParser::NE);
-    setState(193);
+    setState(202);
     complex(0);
    
   }
@@ -1786,8 +1933,8 @@ ExtendedDiracParser::PredicateContext* ExtendedDiracParser::predicate(int preced
   ExtendedDiracParser::PredicateContext *_localctx = _tracker.createInstance<PredicateContext>(_ctx, parentState);
   ExtendedDiracParser::PredicateContext *previousContext = _localctx;
   (void)previousContext; // Silence compiler, in case the context is not used by generated code.
-  size_t startState = 24;
-  enterRecursionRule(_localctx, 24, ExtendedDiracParser::RulePredicate, precedence);
+  size_t startState = 28;
+  enterRecursionRule(_localctx, 28, ExtendedDiracParser::RulePredicate, precedence);
 
     
 
@@ -1801,75 +1948,75 @@ ExtendedDiracParser::PredicateContext* ExtendedDiracParser::predicate(int preced
   try {
     size_t alt;
     enterOuterAlt(_localctx, 1);
-    setState(220);
+    setState(229);
     _errHandler->sync(this);
-    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 16, _ctx)) {
+    switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 17, _ctx)) {
     case 1: {
-      setState(196);
+      setState(205);
       eq();
       break;
     }
 
     case 2: {
-      setState(197);
+      setState(206);
       ineq();
       break;
     }
 
     case 3: {
-      setState(198);
+      setState(207);
       complex(0);
-      setState(199);
+      setState(208);
       match(ExtendedDiracParser::LESS_THAN);
-      setState(200);
+      setState(209);
       complex(0);
       break;
     }
 
     case 4: {
-      setState(202);
+      setState(211);
       complex(0);
-      setState(203);
+      setState(212);
       match(ExtendedDiracParser::LESS_EQUAL);
-      setState(204);
+      setState(213);
       complex(0);
       break;
     }
 
     case 5: {
-      setState(206);
+      setState(215);
       complex(0);
-      setState(207);
+      setState(216);
       match(ExtendedDiracParser::RIGHT_ANGLE_BRACKET);
-      setState(208);
+      setState(217);
       complex(0);
       break;
     }
 
     case 6: {
-      setState(210);
+      setState(219);
       complex(0);
-      setState(211);
+      setState(220);
       match(ExtendedDiracParser::GREATER_EQUAL);
-      setState(212);
+      setState(221);
       complex(0);
       break;
     }
 
     case 7: {
-      setState(214);
+      setState(223);
       match(ExtendedDiracParser::LOGICAL_NOT);
-      setState(215);
+      setState(224);
       predicate(4);
       break;
     }
 
     case 8: {
-      setState(216);
+      setState(225);
       match(ExtendedDiracParser::LEFT_PARENTHESIS);
-      setState(217);
+      setState(226);
       predicate(0);
-      setState(218);
+      setState(227);
       match(ExtendedDiracParser::RIGHT_PARENTHESIS);
       break;
     }
@@ -1878,26 +2025,26 @@ ExtendedDiracParser::PredicateContext* ExtendedDiracParser::predicate(int preced
       break;
     }
     _ctx->stop = _input->LT(-1);
-    setState(230);
+    setState(239);
     _errHandler->sync(this);
-    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 18, _ctx);
+    alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 19, _ctx);
     while (alt != 2 && alt != atn::ATN::INVALID_ALT_NUMBER) {
       if (alt == 1) {
         if (!_parseListeners.empty())
           triggerExitRuleEvent();
         previousContext = _localctx;
-        setState(228);
+        setState(237);
         _errHandler->sync(this);
-        switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 17, _ctx)) {
+        switch (getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 18, _ctx)) {
         case 1: {
           _localctx = _tracker.createInstance<PredicateContext>(parentContext, parentState);
           pushNewRecursionContext(_localctx, startState, RulePredicate);
-          setState(222);
+          setState(231);
 
           if (!(precpred(_ctx, 3))) throw FailedPredicateException(this, "precpred(_ctx, 3)");
-          setState(223);
+          setState(232);
           match(ExtendedDiracParser::LOGICAL_AND);
-          setState(224);
+          setState(233);
           predicate(4);
           break;
         }
@@ -1905,12 +2052,12 @@ ExtendedDiracParser::PredicateContext* ExtendedDiracParser::predicate(int preced
         case 2: {
           _localctx = _tracker.createInstance<PredicateContext>(parentContext, parentState);
           pushNewRecursionContext(_localctx, startState, RulePredicate);
-          setState(225);
+          setState(234);
 
           if (!(precpred(_ctx, 2))) throw FailedPredicateException(this, "precpred(_ctx, 2)");
-          setState(226);
+          setState(235);
           match(ExtendedDiracParser::LOGICAL_OR);
-          setState(227);
+          setState(236);
           predicate(3);
           break;
         }
@@ -1919,9 +2066,9 @@ ExtendedDiracParser::PredicateContext* ExtendedDiracParser::predicate(int preced
           break;
         } 
       }
-      setState(232);
+      setState(241);
       _errHandler->sync(this);
-      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 18, _ctx);
+      alt = getInterpreter<atn::ParserATNSimulator>()->adaptivePredict(_input, 19, _ctx);
     }
   }
   catch (RecognitionException &e) {
@@ -1935,14 +2082,15 @@ ExtendedDiracParser::PredicateContext* ExtendedDiracParser::predicate(int preced
 bool ExtendedDiracParser::sempred(RuleContext *context, size_t ruleIndex, size_t predicateIndex) {
   switch (ruleIndex) {
     case 1: return tsetSempred(antlrcpp::downCast<TsetContext *>(context), predicateIndex);
-    case 2: return scsetSempred(antlrcpp::downCast<ScsetContext *>(context), predicateIndex);
-    case 3: return setSempred(antlrcpp::downCast<SetContext *>(context), predicateIndex);
-    case 4: return diracsSempred(antlrcpp::downCast<DiracsContext *>(context), predicateIndex);
-    case 5: return diracSempred(antlrcpp::downCast<DiracContext *>(context), predicateIndex);
-    case 7: return complexSempred(antlrcpp::downCast<ComplexContext *>(context), predicateIndex);
-    case 8: return varconsSempred(antlrcpp::downCast<VarconsContext *>(context), predicateIndex);
-    case 9: return varconSempred(antlrcpp::downCast<VarconContext *>(context), predicateIndex);
-    case 12: return predicateSempred(antlrcpp::downCast<PredicateContext *>(context), predicateIndex);
+    case 2: return labeledSempred(antlrcpp::downCast<LabeledContext *>(context), predicateIndex);
+    case 4: return scsetSempred(antlrcpp::downCast<ScsetContext *>(context), predicateIndex);
+    case 5: return setSempred(antlrcpp::downCast<SetContext *>(context), predicateIndex);
+    case 6: return diracsSempred(antlrcpp::downCast<DiracsContext *>(context), predicateIndex);
+    case 7: return diracSempred(antlrcpp::downCast<DiracContext *>(context), predicateIndex);
+    case 9: return complexSempred(antlrcpp::downCast<ComplexContext *>(context), predicateIndex);
+    case 10: return varconsSempred(antlrcpp::downCast<VarconsContext *>(context), predicateIndex);
+    case 11: return varconSempred(antlrcpp::downCast<VarconContext *>(context), predicateIndex);
+    case 14: return predicateSempred(antlrcpp::downCast<PredicateContext *>(context), predicateIndex);
 
   default:
     break;
@@ -1952,8 +2100,17 @@ bool ExtendedDiracParser::sempred(RuleContext *context, size_t ruleIndex, size_t
 
 bool ExtendedDiracParser::tsetSempred(TsetContext *_localctx, size_t predicateIndex) {
   switch (predicateIndex) {
-    case 0: return  isNonZero((antlrcpp::downCast<TsetContext *>(_localctx)->N != nullptr ? antlrcpp::downCast<TsetContext *>(_localctx)->N->getText() : "")) ;
-    case 1: return precpred(_ctx, 1);
+    case 0: return precpred(_ctx, 1);
+
+  default:
+    break;
+  }
+  return true;
+}
+
+bool ExtendedDiracParser::labeledSempred(LabeledContext *_localctx, size_t predicateIndex) {
+  switch (predicateIndex) {
+    case 1: return  isNonZero((antlrcpp::downCast<LabeledContext *>(_localctx)->N != nullptr ? antlrcpp::downCast<LabeledContext *>(_localctx)->N->getText() : "")) ;
 
   default:
     break;

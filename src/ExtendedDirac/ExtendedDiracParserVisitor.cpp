@@ -1,5 +1,5 @@
 
-// Generated from src/ExtendedDirac/ExtendedDiracParser.g4 by ANTLR 4.13.2
+// Generated from ExtendedDiracParser.g4 by ANTLR 4.13.2
 
 
 #include "ExtendedDiracParserVisitor.h"

@@ -4,6 +4,7 @@
 #include "ExtendedDiracParsingCommon.h"
 
 #include "autoq/aut_description.hh"
+#include "autoq/util/qasm_registers.hh"
 #include "autoq/symbol/concrete.hh"
 #include "autoq/symbol/symbolic.hh"
 #include "autoq/complex/complex.hh"

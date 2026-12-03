@@ -21,6 +21,7 @@
 #include "autoq/parsing/parser/timbuk_parser_grammar.hh"
 #include "autoq/parsing/parser/timbuk_parser_transitions.hh"
 #include "autoq/parsing/parser/timbuk_parser_dirac.hh"
+#include "autoq/util/qasm_registers.hh"
 
 namespace AUTOQ::Parsing {
 /// Appends the SMT form of each line of a Constraints section to `target`,
@@ -100,7 +101,9 @@ try {
     std::vector<AUTOQ::Automata<Symbol>> autVec;
     std::vector<int> qp;
     if (boost::algorithm::ends_with(filepathVec[0], ".hsl") && boost::algorithm::ends_with(filepathVec[1], ".hsl")) {
-        std::tie(autVec, qp) = parse_n_extended_diracs<Symbol>(automatonVec, constants, constraints);
+        const std::vector<AUTOQ::QasmRegister> registers =
+            circuitPath.empty() ? std::vector<AUTOQ::QasmRegister>{} : AUTOQ::read_qasm_registers(circuitPath);
+        std::tie(autVec, qp) = parse_n_extended_diracs<Symbol>(automatonVec, constants, constraints, registers);
     } else if (boost::algorithm::ends_with(filepathVec[0], ".lsta") && boost::algorithm::ends_with(filepathVec[1], ".lsta")) {
         autVec.reserve(filepathVec.size());
         for (size_t i = 0; i < filepathVec.size(); ++i) {

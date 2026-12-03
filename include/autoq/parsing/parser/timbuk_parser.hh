@@ -14,6 +14,7 @@
 // AUTOQ headers
 #include "autoq/aut_description.hh"
 #include "autoq/complex/complex.hh"
+#include "autoq/util/qasm_registers.hh"
 #include <variant>
 
 namespace AUTOQ
@@ -39,7 +40,7 @@ struct AUTOQ::Parsing::TimbukParser
     static AUTOQ::Automata<SymbolType> ReadAutomaton(const std::string& filepath, bool throw_on_undefined, bool* out_encountered_undefined = nullptr);
     static AUTOQ::Automata<SymbolType> parse_extended_dirac_from_istream(std::istream *is, bool throw_on_undefined, bool* out_encountered_undefined, const std::map<std::string, AUTOQ::Complex::Complex> &constants = {}, const std::string &predicateConstraints = "");
     static std::pair<std::vector<AUTOQ::Automata<SymbolType>>, std::vector<int>> ReadTwoAutomata(const std::string& filepath1, const std::string& filepath2, const std::string &circuitPath = "");
-    static std::pair<std::vector<AUTOQ::Automata<SymbolType>>, std::vector<int>> parse_n_extended_diracs_from_istream(std::vector<std::istream*> isVec, const std::vector<std::map<std::string, AUTOQ::Complex::Complex>> &constantsVec, const std::vector<std::string> &predicateConstraintsVec);
+    static std::pair<std::vector<AUTOQ::Automata<SymbolType>>, std::vector<int>> parse_n_extended_diracs_from_istream(std::vector<std::istream*> isVec, const std::vector<std::map<std::string, AUTOQ::Complex::Complex>> &constantsVec, const std::vector<std::string> &predicateConstraintsVec, const std::vector<AUTOQ::QasmRegister> &registers = {});
 };
 
 std::variant<AUTOQ::Automata<AUTOQ::Symbol::Concrete>, AUTOQ::Automata<AUTOQ::Symbol::Symbolic>, AUTOQ::Automata<AUTOQ::Symbol::Predicate>> ReadAutomaton(const std::string& filepath);

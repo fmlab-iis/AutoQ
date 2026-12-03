@@ -1,5 +1,5 @@
 
-// Generated from src/ExtendedDirac/ExtendedDiracParser.g4 by ANTLR 4.13.2
+// Generated from ExtendedDiracParser.g4 by ANTLR 4.13.2
 
 #pragma once
 
@@ -20,6 +20,14 @@ public:
   }
 
   virtual std::any visitTset(ExtendedDiracParser::TsetContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual std::any visitLabeled(ExtendedDiracParser::LabeledContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual std::any visitQubitName(ExtendedDiracParser::QubitNameContext *ctx) override {
     return visitChildren(ctx);
   }
 

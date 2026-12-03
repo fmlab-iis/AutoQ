@@ -11,6 +11,7 @@
 #include "autoq/symbol/concrete.hh"
 #include "autoq/symbol/symbolic.hh"
 #include "autoq/symbol/predicate.hh"
+#include "autoq/util/qasm_registers.hh"
 #include "autoq/util/string.hh"
 #include "autoq/loop_summarization.hh"
 #include "autoq/aut_description.hh"
@@ -261,6 +262,10 @@ bool AUTOQ::Automata<Symbol>::execute(const char *filename, std::vector<int> qub
     const AUTOQ::QasmRegexes qasm_re{};
 
     if (!qasm.is_open()) THROW_AUTOQ_ERROR(std::string(EM::kOpenFilePrefix) + filename + ".");
+    const std::vector<AUTOQ::QasmRegister> registers = AUTOQ::read_qasm_registers(filename);
+    int declared = 0;
+    for (const AUTOQ::QasmRegister& reg : registers) declared += reg.size;
+    if (!registers.empty() && declared != qubitNum) THROW_AUTOQ_ERROR(EM::kQubitMismatch);
     std::string line, previous_line;
 
     bool in_loop = false; // nested loops are not yet taken into consideration
@@ -275,19 +280,15 @@ bool AUTOQ::Automata<Symbol>::execute(const char *filename, std::vector<int> qub
             continue; // simply ignore gate definitions
         }
         if (line.find("OPENQASM") == 0 || line.find("include ") == 0 || line.find("//") == 0 || line.find("/*") == 0 || line.find("bit") == 0) continue;
-        if (line.find("qreg ") == 0 || line.find("qubit") == 0) {
-            std::sregex_iterator it(line.begin(), line.end(), qasm_re.digit);
-            while (it != kRegexEnd) {
-                if (atoi(it->str().c_str()) != static_cast<int>(qubitNum))
-                    THROW_AUTOQ_ERROR(EM::kQubitMismatch);
-                ++it;
-            }
-        } else if (line.find("for ") == 0) {
+        if (line.find("qreg ") == 0 || line.find("qubit") == 0) continue;
+        if (line.find("for ") == 0) {
             if (in_loop) THROW_AUTOQ_ERROR(EM::kNestedLoops);
             in_loop = true;
             std::smatch match_pieces;
             std::regex_search(line, match_pieces, qasm_re.loop);
             std::vector<std::string> loop_body = parse_for_loop_body(qasm, in_loop);
+            for (std::string& body_line : loop_body)
+                body_line = AUTOQ::flatten_qasm_registers(body_line, registers);
             execute_loop<Symbol>(loop_body, *this, params, qasm_re, match_pieces, qubit_permutation);
         } else if (line.find("PRINT_STATS") == 0) {
             print_stats(previous_line, true);
@@ -315,6 +316,7 @@ bool AUTOQ::Automata<Symbol>::execute(const char *filename, std::vector<int> qub
                 inGateDef = true; // TODO: unsure if this is necessary
             }
         } else if (line.find("=") != std::string::npos && line.find("measure") != std::string::npos) {
+            line = AUTOQ::flatten_qasm_registers(line, registers);
             const std::regex m("([^ ]+) *= *measure.*\\[(\\d+)\\]"); // result = measure problem[4];
             std::sregex_iterator it(line.cbegin(), line.cend(), m);
             if (it == kRegexEnd)
@@ -326,7 +328,7 @@ bool AUTOQ::Automata<Symbol>::execute(const char *filename, std::vector<int> qub
             // are produced from the measurement outcome of 0 and 1, respectively. However, we do
             // not do this for simplicity temporarily.
         }  else {
-            single_gate_execute(line, qasm_re, qubit_permutation);
+            single_gate_execute(AUTOQ::flatten_qasm_registers(line, registers), qasm_re, qubit_permutation);
         }
         previous_line = line;
         // print_stats(previous_line, true);

@@ -1,5 +1,5 @@
 
-// Generated from src/ExtendedDirac/ExtendedDiracParser.g4 by ANTLR 4.13.2
+// Generated from ExtendedDiracParser.g4 by ANTLR 4.13.2
 
 #pragma once
 
@@ -15,15 +15,15 @@ public:
     ADD = 1, BAR = 2, COMMA = 3, COLON = 4, DIV = 5, EQ = 6, LEFT_PARENTHESIS = 7, 
     LEFT_BRACE = 8, MUL = 9, NE = 10, NEWLINES = 11, POWER = 12, PRIME = 13, 
     PROD = 14, RIGHT_ANGLE_BRACKET = 15, RIGHT_PARENTHESIS = 16, RIGHT_BRACE = 17, 
-    SEMICOLON = 18, SETMINUS = 19, STR = 20, SUB = 21, SUM = 22, UNION = 23, 
-    WS = 24, LOGICAL_AND = 25, LOGICAL_OR = 26, LOGICAL_NOT = 27, LESS_THAN = 28, 
-    LESS_EQUAL = 29, GREATER_EQUAL = 30
+    SEMICOLON = 18, SETMINUS = 19, STR = 20, LABEL = 21, SUB = 22, SUM = 23, 
+    UNION = 24, WS = 25, LOGICAL_AND = 26, LOGICAL_OR = 27, LOGICAL_NOT = 28, 
+    LESS_THAN = 29, LESS_EQUAL = 30, GREATER_EQUAL = 31
   };
 
   enum {
-    RuleExpr = 0, RuleTset = 1, RuleScset = 2, RuleSet = 3, RuleDiracs = 4, 
-    RuleDirac = 5, RuleTerm = 6, RuleComplex = 7, RuleVarcons = 8, RuleVarcon = 9, 
-    RuleEq = 10, RuleIneq = 11, RulePredicate = 12
+    RuleExpr = 0, RuleTset = 1, RuleLabeled = 2, RuleQubitName = 3, RuleScset = 4, 
+    RuleSet = 5, RuleDiracs = 6, RuleDirac = 7, RuleTerm = 8, RuleComplex = 9, 
+    RuleVarcons = 10, RuleVarcon = 11, RuleEq = 12, RuleIneq = 13, RulePredicate = 14
   };
 
   explicit ExtendedDiracParser(antlr4::TokenStream *input);
@@ -62,6 +62,8 @@ public:
 
   class ExprContext;
   class TsetContext;
+  class LabeledContext;
+  class QubitNameContext;
   class ScsetContext;
   class SetContext;
   class DiracsContext;
@@ -94,13 +96,9 @@ public:
 
   class  TsetContext : public antlr4::ParserRuleContext {
   public:
-    antlr4::Token *N = nullptr;
     TsetContext(antlr4::ParserRuleContext *parent, size_t invokingState);
     virtual size_t getRuleIndex() const override;
-    ScsetContext *scset();
-    SetContext *set();
-    antlr4::tree::TerminalNode *POWER();
-    antlr4::tree::TerminalNode *STR();
+    LabeledContext *labeled();
     std::vector<TsetContext *> tset();
     TsetContext* tset(size_t i);
     antlr4::tree::TerminalNode *MUL();
@@ -115,6 +113,41 @@ public:
 
   TsetContext* tset();
   TsetContext* tset(int precedence);
+  class  LabeledContext : public antlr4::ParserRuleContext {
+  public:
+    antlr4::Token *N = nullptr;
+    LabeledContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    ScsetContext *scset();
+    antlr4::tree::TerminalNode *POWER();
+    QubitNameContext *qubitName();
+    antlr4::tree::TerminalNode *STR();
+
+    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
+    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  LabeledContext* labeled();
+
+  class  QubitNameContext : public antlr4::ParserRuleContext {
+  public:
+    QubitNameContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    antlr4::tree::TerminalNode *STR();
+    antlr4::tree::TerminalNode *LABEL();
+
+    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
+    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
+
+    virtual std::any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  QubitNameContext* qubitName();
+
   class  ScsetContext : public antlr4::ParserRuleContext {
   public:
     ScsetContext(antlr4::ParserRuleContext *parent, size_t invokingState);
@@ -347,6 +380,7 @@ public:
   bool sempred(antlr4::RuleContext *_localctx, size_t ruleIndex, size_t predicateIndex) override;
 
   bool tsetSempred(TsetContext *_localctx, size_t predicateIndex);
+  bool labeledSempred(LabeledContext *_localctx, size_t predicateIndex);
   bool scsetSempred(ScsetContext *_localctx, size_t predicateIndex);
   bool setSempred(SetContext *_localctx, size_t predicateIndex);
   bool diracsSempred(DiracsContext *_localctx, size_t predicateIndex);

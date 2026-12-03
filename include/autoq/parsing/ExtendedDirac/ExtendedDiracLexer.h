@@ -1,5 +1,5 @@
 
-// Generated from src/ExtendedDirac/ExtendedDiracLexer.g4 by ANTLR 4.13.2
+// Generated from ExtendedDiracLexer.g4 by ANTLR 4.13.2
 
 #pragma once
 
@@ -15,9 +15,9 @@ public:
     ADD = 1, BAR = 2, COMMA = 3, COLON = 4, DIV = 5, EQ = 6, LEFT_PARENTHESIS = 7, 
     LEFT_BRACE = 8, MUL = 9, NE = 10, NEWLINES = 11, POWER = 12, PRIME = 13, 
     PROD = 14, RIGHT_ANGLE_BRACKET = 15, RIGHT_PARENTHESIS = 16, RIGHT_BRACE = 17, 
-    SEMICOLON = 18, SETMINUS = 19, STR = 20, SUB = 21, SUM = 22, UNION = 23, 
-    WS = 24, LOGICAL_AND = 25, LOGICAL_OR = 26, LOGICAL_NOT = 27, LESS_THAN = 28, 
-    LESS_EQUAL = 29, GREATER_EQUAL = 30
+    SEMICOLON = 18, SETMINUS = 19, STR = 20, LABEL = 21, SUB = 22, SUM = 23, 
+    UNION = 24, WS = 25, LOGICAL_AND = 26, LOGICAL_OR = 27, LOGICAL_NOT = 28, 
+    LESS_THAN = 29, LESS_EQUAL = 30, GREATER_EQUAL = 31
   };
 
   explicit ExtendedDiracLexer(antlr4::CharStream *input);

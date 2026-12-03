@@ -36,12 +36,18 @@ options { tokenVocab=ExtendedDiracLexer; }
 expr: tset EOF
     | tset SETMINUS tset EOF;
 
-tset: scset
-    | set POWER N=STR { isNonZero($N.text) }?
+// A qubit name is a suffix of one tensor factor (labeled), never of ⊗ itself.
+// "{A} ∪ {B} search" names the whole union. "{S} ^ n p" keeps set POWER and names the power.
+// Semicolons inside scset join *.hsl files while computing one factor's unit decomposition.
+tset: labeled
     | tset (MUL|PROD) tset
-    // | set op=SEMICOLON set // used for connecting different *.hsl to compute the unit decomposition together
-    // | set op=SEMICOLON set SEMICOLON set // used for connecting different *.hsl to compute the unit decomposition together
-    // | set op=SEMICOLON set SEMICOLON set SEMICOLON set // used for connecting different *.hsl to compute the unit decomposition together
+    ;
+
+labeled: scset (POWER N=STR { isNonZero($N.text) }? )? qubitName?
+    ;
+
+qubitName: STR
+    | LABEL
     ;
 
 scset: scset SEMICOLON set

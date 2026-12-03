@@ -1,5 +1,5 @@
 
-// Generated from src/ExtendedDirac/ExtendedDiracParser.g4 by ANTLR 4.13.2
+// Generated from ExtendedDiracParser.g4 by ANTLR 4.13.2
 
 #pragma once
 
@@ -22,6 +22,10 @@ public:
     virtual std::any visitExpr(ExtendedDiracParser::ExprContext *context) = 0;
 
     virtual std::any visitTset(ExtendedDiracParser::TsetContext *context) = 0;
+
+    virtual std::any visitLabeled(ExtendedDiracParser::LabeledContext *context) = 0;
+
+    virtual std::any visitQubitName(ExtendedDiracParser::QubitNameContext *context) = 0;
 
     virtual std::any visitScset(ExtendedDiracParser::ScsetContext *context) = 0;
 

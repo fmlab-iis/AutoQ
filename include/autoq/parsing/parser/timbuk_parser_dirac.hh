@@ -10,7 +10,9 @@
 #ifndef AUTOQ_PARSING_TIMBUK_PARSER_DIRAC_HH
 #define AUTOQ_PARSING_TIMBUK_PARSER_DIRAC_HH
 
+#include <map>
 #include <regex>
+#include "autoq/parsing/hsl_qubit_names.hh"
 
 namespace {
 const std::regex kExtendedDirac("Extended +Dirac");
@@ -48,6 +50,7 @@ AUTOQ::Automata<Symbol> AUTOQ::Parsing::TimbukParser<Symbol>::parse_extended_dir
     *****************************************/
     EvaluationVisitor<Symbol> visitor({constants}, {predicateConstraints});
     auto extended_dirac2 = std::any_cast<std::string>(visitor.let_visitor_parse_string(extended_dirac));
+    extended_dirac2 = strip_hsl_qubit_names(extended_dirac2);
     visitor.mode = EvaluationVisitor<Symbol>::COLLECT_KETS_AND_COMPUTE_UNIT_DECOMPOSITION_INDICES;
     typename EvaluationVisitor<Symbol>::segment2split_t segment2split = std::any_cast<typename EvaluationVisitor<Symbol>::segment2split_t>(visitor.let_visitor_parse_string(extended_dirac2));
     visitor.mode = EvaluationVisitor<Symbol>::REWRITE_BY_UNIT_INDICES_AND_MAKE_ALL_VARS_DISTINCT;
@@ -70,20 +73,42 @@ template <typename Symbol>
 std::pair<std::vector<AUTOQ::Automata<Symbol>>, std::vector<int>>
 AUTOQ::Parsing::TimbukParser<Symbol>::parse_n_extended_diracs_from_istream(std::vector<std::istream*> isVec,
                                                                               const std::vector<std::map<std::string, AUTOQ::Complex::Complex>> &constantsVec,
-                                                                              const std::vector<std::string> &predicateConstraintsVec) {
+                                                                              const std::vector<std::string> &predicateConstraintsVec,
+                                                                              const std::vector<AUTOQ::QasmRegister> &registers) {
     std::vector<std::string> extended_dirac(isVec.size());
     std::vector<std::vector<std::string>> exprs(isVec.size());
+    std::vector<std::string> factor_names;
+    bool any_named = false;
+    bool any_unnamed = false;
     int i = 0;
     for (std::istream *is : isVec) {
         extended_dirac[i] = read_extended_dirac_body(*is);
         EvaluationVisitor<Symbol> visitor({constantsVec[i]}, {predicateConstraintsVec[i]});
         visitor.mode = EvaluationVisitor<Symbol>::EXPAND_POWER_AND_DIRACS_AND_REWRITE_COMPLEMENT;
         auto extended_dirac2 = std::any_cast<std::string>(visitor.let_visitor_parse_string(extended_dirac[i]));
-        visitor.mode = EvaluationVisitor<Symbol>::SPLIT_TENSORED_EXPRESSION_INTO_VECTOR_OF_SETS_WITHOUT_TENSOR;
-        exprs[i] = std::any_cast<std::vector<std::string>>(visitor.let_visitor_parse_string(extended_dirac2)); // now we assume it does NOT contain SETMINUS
+        const std::vector<NamedFactor> factors = resolve_hsl_factors(extended_dirac2, registers, true);
+        if (factors_are_named(factors)) {
+            any_named = true;
+            exprs[i].reserve(factors.size());
+            std::vector<std::string> names;
+            names.reserve(factors.size());
+            for (const NamedFactor& factor : factors) {
+                exprs[i].push_back(factor.body);
+                names.push_back(factor.name);
+            }
+            if (factor_names.empty()) factor_names = names;
+            else if (factor_names != names)
+                THROW_AUTOQ_ERROR("There are two *.hsl files not aligned!");
+        } else {
+            any_unnamed = true;
+            visitor.mode = EvaluationVisitor<Symbol>::SPLIT_TENSORED_EXPRESSION_INTO_VECTOR_OF_SETS_WITHOUT_TENSOR;
+            exprs[i] = std::any_cast<std::vector<std::string>>(visitor.let_visitor_parse_string(extended_dirac2));
+        }
         /**/
         i++;
     }
+    if (any_named && any_unnamed)
+        THROW_AUTOQ_ERROR("There are two *.hsl files not aligned!");
     for (size_t i=1; i<exprs.size(); i++) {
         if (exprs[i-1].size() != exprs[i].size()) {
             AUTOQ::Util::Log::error("[ERROR] The 1st list of expressions: " + AUTOQ::Util::Convert::ToString(exprs[i-1]));
@@ -94,6 +119,7 @@ AUTOQ::Parsing::TimbukParser<Symbol>::parse_n_extended_diracs_from_istream(std::
 
     std::vector<AUTOQ::Automata<Symbol>> results;
     std::vector<int> qubit_permutation;
+    std::vector<int> factor_widths;
     for (size_t i=0; i<exprs[0].size(); ++i) {
         auto new_composited_expression = exprs[0][i];
         for (size_t j=1; j<exprs.size(); j++)
@@ -107,13 +133,16 @@ AUTOQ::Parsing::TimbukParser<Symbol>::parse_n_extended_diracs_from_istream(std::
 
         /*********************************************************************************/
         int counter = 0;
+        int factor_width = 0;
         std::vector<std::vector<int>> expand_to_qubits;
         for (int len : visitor.remember_the_lengths_of_each_unit_position) {
             std::vector<int> qubits(len);
             std::iota(qubits.begin(), qubits.end(), counter); // Fill with 0, 1, ..., len-1
             expand_to_qubits.push_back(qubits);
             counter += len;
+            factor_width += len;
         }
+        if (!factor_names.empty()) factor_widths.push_back(factor_width);
         /*********************************************************************************/
 
         visitor.mode = EvaluationVisitor<Symbol>::COMPUTE_CONNECTED_UNITS_INTO_A_GROUP_RELATION;
@@ -154,6 +183,24 @@ AUTOQ::Parsing::TimbukParser<Symbol>::parse_n_extended_diracs_from_istream(std::
         }
     }
 
+    if (!factor_names.empty()) {
+        if (factor_widths.size() != factor_names.size())
+            THROW_AUTOQ_ERROR("The tensor factors could not be measured.");
+        std::map<std::string, int> got;
+        for (const AUTOQ::QasmRegister& reg : registers) got[reg.name] = 0;
+        for (size_t n = 0; n < factor_names.size(); ++n) {
+            if (!got.count(factor_names[n]))
+                THROW_AUTOQ_ERROR("Unknown qubit name \"" + factor_names[n] + "\".");
+            got[factor_names[n]] += factor_widths[n];
+        }
+        for (const AUTOQ::QasmRegister& reg : registers) {
+            if (got[reg.name] != reg.size) {
+                THROW_AUTOQ_ERROR("Register \"" + reg.name + "\" has " + std::to_string(reg.size)
+                    + " qubits in the circuit but " + std::to_string(got[reg.name]) + " in the specification.");
+            }
+        }
+    }
+
     size_t N = qubit_permutation.size();
     std::vector<int> inverse_permutation(N);
     for (size_t i = 0; i < N; ++i) {
@@ -168,7 +215,7 @@ AUTOQ::Automata<Symbol> parse_extended_dirac(const std::string& str, const std::
     return AUTOQ::Parsing::TimbukParser<Symbol>::parse_extended_dirac_from_istream(&inputStream, throw_on_undefined, out_encountered_undefined, constants, predicateConstraints);
 }
 template <typename Symbol>
-std::pair<std::vector<AUTOQ::Automata<Symbol>>, std::vector<int>> parse_n_extended_diracs(const std::vector<std::string>& strVec, const std::vector<std::map<std::string, AUTOQ::Complex::Complex>> &constantsVec, const std::vector<std::string> &predicateConstraintsVec) {
+std::pair<std::vector<AUTOQ::Automata<Symbol>>, std::vector<int>> parse_n_extended_diracs(const std::vector<std::string>& strVec, const std::vector<std::map<std::string, AUTOQ::Complex::Complex>> &constantsVec, const std::vector<std::string> &predicateConstraintsVec, const std::vector<AUTOQ::QasmRegister> &registers = {}) {
     std::vector<std::istringstream> streamStorage;
     std::vector<std::istream*> istreamVec;
     streamStorage.reserve(strVec.size());
@@ -177,7 +224,7 @@ std::pair<std::vector<AUTOQ::Automata<Symbol>>, std::vector<int>> parse_n_extend
         streamStorage.emplace_back(str);
         istreamVec.push_back(&streamStorage.back());
     }
-    return AUTOQ::Parsing::TimbukParser<Symbol>::parse_n_extended_diracs_from_istream(istreamVec, constantsVec, predicateConstraintsVec);
+    return AUTOQ::Parsing::TimbukParser<Symbol>::parse_n_extended_diracs_from_istream(istreamVec, constantsVec, predicateConstraintsVec, registers);
 }
 
 #endif
