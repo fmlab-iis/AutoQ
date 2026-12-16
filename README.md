@@ -23,7 +23,7 @@ h qb[1];
 ```
 The program starts from an initial set of quantum states $\mathcal L(P)$. Immediately after executing each gate, AutoQ 2.0 computes the resulting transformation of the quantum states and stores it for use by the next gate. At the end of the quantum program, AutoQ 2.0 checks whether the set $\mathcal L(Q)$ contains the set $C(\mathcal L(P))$. In the above example, if we take the postcondition $Q_1$ such that $\mathcal L(Q_1) = C(\mathcal L(P))$, the verification passes. If we take another postcondition $Q_2$ such that there is some quantum state $\ket{10}/\sqrt2 + \ket{00}/\sqrt2 \in C(\mathcal L(P))$ but $\not\in \mathcal L(Q_2)$, the verification fails.
 
-Please see the introductory [video](https://www.youtube.com/watch?v=1pO6bBvEaLM) for more examples on its usage. You can also check the folder ![benchmarks](benchmarks) for all the files used to produce the experimental results.
+Please see the introductory [video](https://youtu.be/lIOY6lLzZ1o) for more examples on its usage. You can also check the folder ![benchmarks](benchmarks) for all the files used to produce the experimental results.
 
 ---
 
@@ -122,7 +122,7 @@ Please cite the following papers if you use this tool for your research.
 @InProceedings{10.1007/978-3-031-90660-2_5,
   author = {Chen, Yu-Fang and Chung, Kai-Min and Hsieh, Min-Hsiu and Huang, Wei-Jia and Leng{\'a}l, Ond{\v{r}}ej and Lin, Jyun-Ao and Tsai, Wei-Lun},
   booktitle = {International Conference on Tools and Algorithms for the Construction and Analysis of Systems (TACAS)},
-  title = {AutoQ 2.0: From Verification of Quantum Circuits to Verification of Quantum Programs},
+  title = {AutoQ 2.0: From Verification of Quantum Circuits to Verification of Quantum Programs},
   year = {2025},
   pages = {87--108},
   doi = {10.1007/978-3-031-90660-2_5}
