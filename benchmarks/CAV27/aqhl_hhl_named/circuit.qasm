@@ -43,8 +43,6 @@ h c[1];
 outcome[0] = measure a[0];
 while (!outcome[0]) {
     reset b[0];
-    reset c[0];
-    reset c[1];
     x b[0];
     h c[0];
     h c[1];
