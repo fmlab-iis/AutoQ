@@ -23,6 +23,7 @@
 #include "autoq/parsing/parser/timbuk_parser.hh"
 #include "autoq/serialization/timbuk_serializer.hh"
 #include "autoq/inclusion.hh"
+#include "autoq/weighted.hh"
 #include "test_util.hh"
 
 using AUTOQ::Complex::Complex;
@@ -760,4 +761,88 @@ BOOST_AUTO_TEST_CASE(eq_rejects_while_loops)
     auto [if_code, if_out] = run_cli("ex " + f("pre.hsl") + " " + f("a_if.qasm"));
     BOOST_CHECK_MESSAGE(if_code == 0, if_out);
     BOOST_CHECK_MESSAGE(if_out.find("not supported by eq") == std::string::npos, if_out);
+}
+
+BOOST_AUTO_TEST_CASE(weighted_gates_preserve_exact_color_amplitudes)
+{
+    auto ordinary = AUTOQ::ConcreteAutomata::prefix_basis(3);
+    AUTOQ::WeightedAutomata weighted(ordinary);
+    using Angle = boost::rational<boost::multiprecision::cpp_int>;
+    auto check = [&](const char* name, auto gate) {
+        gate(ordinary);
+        gate(weighted);
+        BOOST_REQUIRE_MESSAGE(weighted.color_included_in(ordinary, true), name);
+        BOOST_REQUIRE_MESSAGE(weighted.color_included_in(
+            ordinary, true, AUTOQ::WeightedInclusion::Product), name);
+    };
+    check("H", [](auto& a) { a.H(1); });
+    check("H second wire", [](auto& a) { a.H(2); });
+    check("X", [](auto& a) { a.X(2); });
+    check("Y", [](auto& a) { a.Y(3); });
+    check("Z", [](auto& a) { a.Z(1); });
+    check("S", [](auto& a) { a.S(1); });
+    check("Sdg", [](auto& a) { a.Sdg(2); });
+    check("T", [](auto& a) { a.T(1); });
+    check("Tdg", [](auto& a) { a.Tdg(2); });
+    check("Rx", [](auto& a) { a.Rx(Angle(1, 4), 1); });
+    check("Ry", [](auto& a) { a.Ry(3); });
+    check("Rz", [](auto& a) { a.Rz(Angle(1, 4), 2); });
+    check("CX control before target", [](auto& a) { a.CX(1, 3); });
+    check("CX control after target", [](auto& a) { a.CX(3, 1); });
+    check("CZ", [](auto& a) { a.CZ(3, 2); });
+    check("CCX target in middle", [](auto& a) { a.CCX(3, 1, 2); });
+    check("CCX target first", [](auto& a) { a.CCX(3, 2, 1); });
+    check("CCX target last", [](auto& a) { a.CCX(2, 1, 3); });
+    check("CK", [](auto& a) { a.CK(3, 1); });
+    check("Swap", [](auto& a) { a.Swap(1, 3); });
+}
+
+BOOST_AUTO_TEST_CASE(swta_equivalence_uses_one_global_phase)
+{
+    const auto dir = test_dir_from_file(__FILE__, "testcase/");
+    auto check = [&](const std::string& a, const std::string& b, const char* expected) {
+        auto [code, output] = run_cli("eq --swta \"" + dir + a + "\" \"" + dir + b + "\"");
+        BOOST_REQUIRE_MESSAGE(code == 0, output);
+        BOOST_CHECK_MESSAGE(output.find(expected) != std::string::npos, output);
+    };
+    const std::string identity = "ColorDisjoint/circuit.qasm";
+    check(identity, "Weighted/global.qasm", "[equal]");     // XZXZ = -I
+    check(identity, "Weighted/relative.qasm", "[unequal]"); // Z fixes both basis rays
+    check("Qasm3Eq/h2.qasm", "Qasm3Eq/h3.qasm", "[equal]");
+    check("Qasm3Eq/h2.qasm", "Qasm3Eq/x3.qasm", "[unequal]");
+    check("LoopSumCount/h_five.qasm", "LoopSumCount/h_straight.qasm", "[equal]");
+    check("LoopSumCount/h_cx.qasm", "LoopSumCount/h_straight.qasm", "[unequal]");
+    for (const auto* name : {"measure", "registers"}) {
+        const auto circuit = "\"" + dir + "Weighted/" + name + ".qasm\"";
+        auto [code, output] = run_cli("eq --swta " + circuit + " " + circuit);
+        BOOST_CHECK_MESSAGE(code == 1 && output.find("SWTA") != std::string::npos, output);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(swta_reuses_the_specification_languages)
+{
+    const auto dir = test_dir_from_file(__FILE__, "testcase/");
+    auto f = [&](const std::string& name) { return " \"" + dir + name + "\""; };
+    auto check = [&](const std::string& args, int exit_code, const char* expected) {
+        auto [code, output] = run_cli("ver " + args);
+        BOOST_CHECK_MESSAGE(code == exit_code, output);
+        BOOST_CHECK_MESSAGE(output.find(expected) != std::string::npos, output);
+    };
+    for (const auto* flags : {"", "--swta"}) {
+        check(flags + f("GroverFor/pre.hsl") + f("GroverFor/circuit.qasm") + f("GroverFor/post.hsl"),
+              0, "[OK]");
+        const auto input = flags + f("IntegerLeaf/pre.lsta") + f("IntegerLeaf/x.qasm");
+        check(input + f("IntegerLeaf/post.lsta"), 0, "[OK]");
+        check(input + f("IntegerLeaf/pre.lsta"), 0, "[failed]");
+    }
+    // X preserves the set of basis states but swaps its two color words.
+    const auto basis = f("ColorDisjoint/pre_control.lsta");
+    const auto flip = basis + f("IntegerLeaf/x.qasm") + basis;
+    check(flip, 0, "[OK]");
+    check("--swta" + flip, 1, "independent color");
+    check("--swta --same-color" + flip, 0, "[failed]");
+    check("--swta --same-color" + basis + f("ColorDisjoint/circuit.qasm") + basis, 0, "[OK]");
+    const auto symbolic = f("SymbolicAngle/pre.hsl") + f("SymbolicAngle/t.qasm") + f("SymbolicAngle/post.hsl");
+    check(symbolic, 0, "[OK]");
+    check("--swta" + symbolic, 1, "symbolic specifications");
 }

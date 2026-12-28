@@ -7,6 +7,7 @@
 #include "autoq/serialization/timbuk_serializer.hh"
 #include "autoq/aut_description.hh"
 #include "autoq/inclusion.hh"
+#include "autoq/weighted.hh"
 #include "autoq/util/types.hh"
 #include "autoq/util/util.hh"
 #include "autoq/util/string.hh"
@@ -203,6 +204,11 @@ static void run_equivalence(const std::string& circuit1, const std::string& circ
         THROW_AUTOQ_ERROR("Cannot extract qubit count from circuit: " + circuit2);
     reject_eq_control_flow(circuit1);
     reject_eq_control_flow(circuit2);
+    if (params.contains("swta")) {
+        bool equal = n1 == n2 && AUTOQ::WeightedAutomata::equivalent(circuit1, circuit2, n1);
+        print_equivalence_result(equal, start);
+        return;
+    }
     AUTOQ::ConcreteAutomata aut = AUTOQ::ConcreteAutomata::prefix_basis(n1);
     AUTOQ::ConcreteAutomata aut2 = AUTOQ::ConcreteAutomata::prefix_basis(n2);
     aut.execute(circuit1, {}, {}, params);
@@ -227,8 +233,24 @@ static void run_verification_impl(const std::string& pre, const std::string& pos
     aut.execution_stats()->startFromFileToAutomata = parse_start;
     aut.execution_stats()->endFromFileToAutomata = parse_end;
     autVec.erase(autVec.begin(), autVec.begin() + kAutVecEraseCount);
-    bool verify = aut.execute(circuit, qp, autVec, params);
-    verify &= (aut <<= spec);
+    bool verify;
+    if (params.contains("swta")) {
+        if constexpr (std::is_same_v<Symbol, AUTOQ::Symbol::Concrete>) {
+            const bool same_color = params.contains("same-color");
+            if (!AUTOQ::WeightedAutomata::supports(aut, spec, !same_color))
+                THROW_AUTOQ_ERROR("SWTA requires finite, layered concrete specifications. "
+                    "For independent color choices use ver without --swta. "
+                    "Use --same-color only for intentionally aligned colors.");
+            AUTOQ::WeightedAutomata result(aut);
+            verify = aut.execute(circuit, qp, autVec, params, &result)
+                && result.color_included_in(spec);
+        } else {
+            THROW_AUTOQ_ERROR("Use ver without --swta for symbolic specifications.");
+        }
+    } else {
+        verify = aut.execute(circuit, qp, autVec, params);
+        verify &= (aut <<= spec);
+    }
     if (latex)
         aut.print_stats();
     else
@@ -277,12 +299,17 @@ try {
     });
 
     bool latex = false;
+    bool swta = false;
+    bool same_color = false;
     CLI::App* verification = app.add_subcommand("ver", "Verify the execution result against a given postcondition.");
     verification->add_option(kOptPreHsl, pre, kPreFileOpt)->required()->type_name("");
     verification->add_option(kOptCircuitQasm, circuit, kCircuitFileOpt)->required()->type_name("");
     verification->add_option(kOptPostHsl, post, kPostFileOpt)->required()->type_name("");
     verification->add_flag("--loopsum", summarize_loops, kLoopsumOpt);
     verification->add_flag("-l,--latex", latex, kLatexOpt);
+    auto* weighted_ver = verification->add_flag("--swta", swta, "Use finite SWTA for concrete specifications.");
+    verification->add_flag("--same-color", same_color, "Match each input color word to the same postcondition word.")
+        ->needs(weighted_ver);
     verification->callback([&]() {
         adjust_N_in_nTuple(circuit);
     });
@@ -292,6 +319,7 @@ try {
     equivalence_checking->add_option(kOptCircuit2Qasm, circuit2, kCircuitFileOpt)->required()->type_name("");
     equivalence_checking->add_flag("--loopsum", summarize_loops, kLoopsumOpt);
     equivalence_checking->add_flag("-l,--latex", latex, kLatexOpt);
+    equivalence_checking->add_flag("--swta", swta, "Compare SWTA operators up to one global phase.");
     equivalence_checking->callback([&]() {
         adjust_N_in_nTuple(circuit1);
         adjust_N_in_nTuple(circuit2);
@@ -318,6 +346,13 @@ try {
     params[kParamLoop] = kLoopManual;
     if (summarize_loops) {
         params[kParamLoop] = kLoopSymbolic;
+    }
+    if (swta) {
+        if (summarize_loops || latex)
+            THROW_AUTOQ_ERROR("--swta cannot be combined with --loopsum or --latex.");
+        params["swta"] = "1";
+        if (same_color)
+            params["same-color"] = "1";
     }
     if (execution->parsed()) {
         run_execution(pre, circuit, params);
