@@ -73,6 +73,8 @@ Options:
   -h,--help                   Print this help message and exit.
   --loopsum                   Summarize loops using symbolic execution.
   -l,--latex                  Print the statistics for tables in LaTeX.
+  --swta                      Use finite SWTA for concrete specifications.
+  --same-color Needs: --swta  Match each input color word to the same postcondition word.
 ```
 One noteworthy feature of this tool is its support for loop summarization in circuits that use the specific syntax `for int i in [x:y] { C }`, as described in the [QASM format documentation](./docs/qasm_description.md). To enable the loop summarization algorithm, include the `--loopsum` flag when using the `ex` or `ver` subcommands.
 
@@ -81,6 +83,64 @@ This is one example usage.
 $ ./build/cli/autoq ver benchmarks/all/Grover/03/pre.hsl benchmarks/all/Grover/03/circuit.qasm benchmarks/all/Grover/03/post.hsl
 The quantum program has [5] qubits and [52] gates. The verification process [OK] in [0.1s] with [77MB] memory usage.
 ```
+
+### Weighted verification and equivalence
+
+Use `--swta` on `ver` or `eq` to run the finite synchronized weighted tree
+automaton (SWTA) backend. The default backend remains LSTA. Both backends
+share the QASM gate parser. SWTA uses exact arithmetic, factors out common
+weights, and shares identical normalized subtrees.
+
+Run these examples from the repository root after building AutoQ.
+
+```sh
+autoq=./build/cli/autoq
+cases=unit_tests/testcase
+
+# The same Hadamard gate in OpenQASM 2 and 3. Expected [equal].
+"$autoq" eq --swta "$cases/Qasm3Eq/h2.qasm" "$cases/Qasm3Eq/h3.qasm"
+
+# Verify Grover using the existing Extended Dirac specifications. Expected [OK].
+g=benchmarks/all/Grover/03
+"$autoq" ver --swta "$g/pre.hsl" "$g/circuit.qasm" "$g/post.hsl"
+
+# Verify X on the zero state using explicit automata. Expected [OK].
+d=$cases/IntegerLeaf
+"$autoq" ver --swta "$d/pre.lsta" "$d/x.qasm" "$d/post.lsta"
+```
+
+**Equivalence.** `eq --swta` compares the operators on the full computational
+basis. All columns must agree up to **one common global phase**. For example,
+the identity is equivalent to XZXZ, which implements minus the identity.
+It is unequal to Z, which changes the relative phase of the two basis states.
+
+**Specifications.** `ver --swta` reads the existing [HSL](docs/hsl_description.md)
+and [LSTA](docs/lsta_description.md) formats. The parser translates concrete
+specifications to layered automata internally. No weighted input file is needed.
+Each state must belong to one layer and have at most one transition per color.
+By default, weighted verification requires the same single color choice at
+every corresponding level and nonzero input states. For general set inclusion
+with independent color choices, use ordinary `ver`.
+
+**Matching colors.** Use `ver --swta --same-color` when the specifications
+deliberately pair inputs and outputs by color. A color word chooses one color
+at each level, including the leaves. Each accepted input word must match an
+output under that same word, up to a nonzero scalar per state. In the example
+below, X preserves the set of basis states but exchanges the two colors' states.
+
+```sh
+autoq=./build/cli/autoq
+basis=unit_tests/testcase/ColorDisjoint/pre_control.lsta
+x=unit_tests/testcase/IntegerLeaf/x.qasm
+"$autoq" ver "$basis" "$x" "$basis"                     # [OK]
+"$autoq" ver --swta --same-color "$basis" "$x" "$basis" # [failed]
+```
+
+SWTA supports a single quantum register, unitary gates and explicitly
+unrolled fixed-count `for` loops. Use the default backend for symbolic
+amplitudes, constraints, measurements, `if`, `while`, `--loopsum` or `--latex`.
+An unsupported SWTA request reports an error. Read the printed verdict when
+running scripts, since both verification verdicts return exit status zero.
 
 ---
 

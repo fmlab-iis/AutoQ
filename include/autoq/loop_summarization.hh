@@ -2,6 +2,7 @@
 #ifndef _AUTOQ_LOOP_SUMMARIZATION_HH_
 #define _AUTOQ_LOOP_SUMMARIZATION_HH_
 
+#include <functional>
 #include "autoq/symbol/concrete.hh"
 #include "autoq/symbol/symbolic.hh"
 #include "autoq/symbol/hash.hh"
@@ -13,6 +14,7 @@
 
 template<typename Symbol>
 void execute_loop(std::vector<std::string>& loop_body, AUTOQ::Automata<Symbol>& aut, ParameterMap& params, const AUTOQ::QasmRegexes& re,
-                std::smatch match_pieces, const std::vector<int>& qubit_permutation);
+                std::smatch match_pieces, const std::vector<int>& qubit_permutation,
+                const std::function<void(const std::string&)>& run_gate = {});
 
 #endif
