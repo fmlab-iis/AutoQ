@@ -13,13 +13,17 @@
 #include "autoq/error.hh"
 #include "autoq/parsing/parser/timbuk_parser.hh"
 #include "autoq/span/inclusion.hh"
+#include "autoq/span/symbolic.hh"
 #include "autoq/util/qasm_n_tuple.hh"
 #include "autoq/util/qasm_regex.hh"
 
 // aqhl: forward check of {pre} program {post} using span inclusion.
 // Supports gates, reset, if / if-else and while (invariants are computed as
-// fixpoints) over concrete automata. for and gate definitions are not supported
-// yet.
+// fixpoints) over concrete automata. If pre or post has free amplitude variables,
+// both are read as symbolic automata: variables with the same name are shared,
+// the constraints of pre are assumed and must imply those of post. Symbolic mode
+// does no pruning and does not support while. for and gate definitions are not
+// supported yet.
 struct AqhlCommand {
     std::string pre_path{}, circuit_path{}, post_path{};
     bool proof_tree = false;
@@ -52,17 +56,32 @@ struct AqhlCommand {
     int run() const {
         const auto pre_variant = ReadAutomaton(pre_path);
         const auto post_variant = ReadAutomaton(post_path);
-        if (!std::holds_alternative<AUTOQ::ConcreteAutomata>(pre_variant) ||
-            !std::holds_alternative<AUTOQ::ConcreteAutomata>(post_variant))
-            THROW_AUTOQ_ERROR("aqhl supports only concrete pre/post automata.");
+        const auto supported = [](const auto& v) {
+            return std::holds_alternative<AUTOQ::ConcreteAutomata>(v) ||
+                   std::holds_alternative<AUTOQ::SymbolicAutomata>(v);
+        };
+        if (!supported(pre_variant) || !supported(post_variant))
+            THROW_AUTOQ_ERROR("aqhl supports only concrete or symbolic pre/post automata.");
+        if (std::holds_alternative<AUTOQ::ConcreteAutomata>(pre_variant) &&
+            std::holds_alternative<AUTOQ::ConcreteAutomata>(post_variant))
+            return run_with<AUTOQ::Symbol::Concrete>();
+        // Free variables on either side: read both as symbolic so shared names match.
+        return run_with<AUTOQ::Symbol::Symbolic>();
+    }
+
+private:
+    template<class Sym>
+    int run_with() const {
+        using A = AUTOQ::Automata<Sym>;
+        constexpr bool symbolic = std::is_same_v<Sym, AUTOQ::Symbol::Symbolic>;
         // aqhl computes loop invariants as fixpoints, so the while-line scan stays
         // off: a while line without "// invariant.hsl" must not be dereferenced.
         // The circuit is still passed so named tensor factors can be ordered by
         // the register declarations.
         auto [aut_vec, qubit_permutation] =
-            AUTOQ::Parsing::TimbukParser<AUTOQ::Symbol::Concrete>::ReadTwoAutomata(pre_path, post_path, circuit_path, false);
-        const AUTOQ::ConcreteAutomata start_aut = aut_vec.at(0);
-        const AUTOQ::ConcreteAutomata spec_aut = aut_vec.at(1);
+            AUTOQ::Parsing::TimbukParser<Sym>::ReadTwoAutomata(pre_path, post_path, circuit_path, false);
+        const A start_aut = aut_vec.at(0);
+        const A spec_aut = aut_vec.at(1);
         std::vector<int> perm = qubit_permutation;
         if (perm.empty()) {
             perm.resize(static_cast<std::size_t>(start_aut.qubitNum));
@@ -73,12 +92,12 @@ struct AqhlCommand {
         const AUTOQ::AQHL::Block program = parser.parse_program();
 
         const AUTOQ::QasmRegexes re{};
-        AUTOQ::AQHL::ProofTree tree;
+        AUTOQ::AQHL::ProofTree<A> tree;
         AUTOQ::AQHL::Config config;
         config.limits = limits;
         config.max_iterations = max_iterations;
-        config.prune = !no_prune;
-        AUTOQ::AQHL::Prover prover(tree, re, perm, start_aut.qubitNum, config);
+        config.prune = !no_prune && !symbolic;
+        AUTOQ::AQHL::Prover<A> prover(tree, re, perm, start_aut.qubitNum, config);
         const std::size_t entry = tree.add_fresh(start_aut, "precondition (from the pre file)");
         AUTOQ::AQHL::Node core = prover.prove_block(program, entry);
         const std::size_t post_index = tree.add(spec_aut, "Q", "postcondition (from the post file)");
@@ -97,6 +116,8 @@ struct AqhlCommand {
         const auto final_verdict = AUTOQ::AQHL::verdict(tree);
         if (proof_tree) AUTOQ::AQHL::print(std::cout, tree, max_generators);
         else AUTOQ::AQHL::print_failures(std::cout, tree.root);
+        if constexpr (symbolic)
+            std::cout << "SMT calls: " << AUTOQ::Span::Sym::smt_calls() << std::endl;
         std::cout << "Result: " << AUTOQ::AQHL::verdict_name(final_verdict)
                   << " (" << AUTOQ::AQHL::count_gates(program) << " gates)" << std::endl;
         return AUTOQ::AQHL::exit_code(final_verdict);

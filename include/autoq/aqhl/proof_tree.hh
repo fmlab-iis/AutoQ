@@ -10,9 +10,9 @@
 #include "autoq/aut_description.hh"
 #include "autoq/span/inclusion.hh"
 
-// Forward proof trees over concrete automata. Rule names follow Zhou, Yu and
-// Ying, An Applied Quantum Hoare Logic (PLDI 2019): Ax.Sk, Ax.UT, R.SC, R.IF-a,
-// R.LP-a and R.Or. R.Or is the Loewner-order rule; for projections it is
+// Forward proof trees over concrete or symbolic automata. Rule names follow Zhou,
+// Yu and Ying, An Applied Quantum Hoare Logic (PLDI 2019): Ax.Sk, Ax.UT, R.SC,
+// R.IF-a, R.LP-a and R.Or. R.Or is the Loewner-order rule; for projections it is
 // subspace inclusion, which is checked here with span inclusion.
 namespace AUTOQ::AQHL {
 using Aut = AUTOQ::ConcreteAutomata;
@@ -32,19 +32,20 @@ struct Node {
     std::vector<Obligation> obligations;
 };
 
+template<class A = Aut>
 struct ProofTree {
-    std::vector<Aut> predicates;
+    std::vector<A> predicates;
     std::vector<std::string> names;
     std::vector<std::string> origins;  // where each predicate comes from
     Node root;
     std::size_t counter = 0;
-    std::size_t add(const Aut& aut, const std::string& name, const std::string& origin = "") {
+    std::size_t add(const A& aut, const std::string& name, const std::string& origin = "") {
         predicates.push_back(aut);
         names.push_back(name);
         origins.push_back(origin);
         return predicates.size() - 1;
     }
-    std::size_t add_fresh(const Aut& aut, const std::string& origin = "") {
+    std::size_t add_fresh(const A& aut, const std::string& origin = "") {
         return add(aut, "A" + std::to_string(counter++), origin);
     }
 };
@@ -112,7 +113,8 @@ inline const char* mark(AUTOQ::Span::Outcome outcome) {
     }
 }
 
-inline std::string label(const ProofTree& t, const Node& n) {
+template<class A>
+inline std::string label(const ProofTree<A>& t, const Node& n) {
     std::ostringstream o;
     o << n.rule << "  {" << t.names.at(n.pre) << "} " << abbreviate(n.program, 64)
       << " {" << t.names.at(n.post) << "}";
@@ -123,7 +125,8 @@ inline std::string label(const ProofTree& t, const Node& n) {
     return o.str();
 }
 
-inline void print_node(std::ostream& os, const ProofTree& t, const Node& n,
+template<class A>
+inline void print_node(std::ostream& os, const ProofTree<A>& t, const Node& n,
                        const std::string& prefix, bool is_root, bool is_last) {
     os << prefix << (is_root ? "" : (is_last ? "└─ " : "├─ ")) << label(t, n) << std::endl;
     const std::string child_prefix = prefix + (is_root ? "" : (is_last ? "   " : "│  "));
@@ -134,8 +137,9 @@ inline void print_node(std::ostream& os, const ProofTree& t, const Node& n,
 // Reuses Automata::print_language by capturing std::cout, so the output format
 // is exactly the one used elsewhere in AutoQ: one generator per tree, written
 // as a sum of (amplitude)|basis> terms with nonzero amplitude.
-inline std::vector<std::string> generators(const Aut& aut) {
-    Aut copy = aut;
+template<class A>
+inline std::vector<std::string> generators(const A& aut) {
+    A copy = aut;
     copy.fraction_simplification();
     std::ostringstream buffer;
     std::streambuf* old = std::cout.rdbuf(buffer.rdbuf());
@@ -169,7 +173,8 @@ inline std::vector<std::string> generators(const Aut& aut) {
     return result;
 }
 
-inline void print_predicates(std::ostream& os, const ProofTree& t, std::size_t max_generators) {
+template<class A>
+inline void print_predicates(std::ostream& os, const ProofTree<A>& t, std::size_t max_generators) {
     for (std::size_t i = 0; i < t.predicates.size(); ++i) {
         const std::string note = t.origins[i].empty() ? std::string() : "   -- " + t.origins[i];
         const auto gens = generators(t.predicates[i]);
@@ -190,7 +195,8 @@ inline void print_predicates(std::ostream& os, const ProofTree& t, std::size_t m
 }
 } // namespace detail
 
-inline Verdict verdict(const ProofTree& t) {
+template<class A>
+inline Verdict verdict(const ProofTree<A>& t) {
     bool invalid = false, limit = false, unsupported = false;
     detail::scan(t.root, invalid, limit, unsupported);
     if (invalid) return Verdict::Invalid;
@@ -248,7 +254,8 @@ inline void print_failures(std::ostream& os, const Node& n) {
     for (const auto& child : n.premises) print_failures(os, child);
 }
 
-inline void print(std::ostream& os, const ProofTree& t, std::size_t max_generators) {
+template<class A>
+inline void print(std::ostream& os, const ProofTree<A>& t, std::size_t max_generators) {
     os << "Proof tree (aQHL, forward):" << std::endl;
     detail::print_node(os, t, t.root, "", true, true);
     os << std::endl << "Predicates (generating sets; each generator lists its nonzero coordinates):" << std::endl;

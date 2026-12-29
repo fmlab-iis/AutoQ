@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 #include "autoq/aqhl/ast.hh"
@@ -10,6 +11,7 @@
 #include "autoq/aut_description.hh"
 #include "autoq/span/inclusion.hh"
 #include "autoq/span/prune.hh"
+#include "autoq/span/symbolic.hh"
 #include "autoq/util/qasm_regex.hh"
 
 // Forward proof construction. Predicates are generating sets (automata) read as
@@ -27,6 +29,9 @@
 // After every measure and every join, linearly dependent generators are removed
 // (exactly, see span/prune.hh) unless Config::prune is false. Gates keep
 // independence, so they are not pruned.
+// The prover works over concrete automata and over symbolic automata (amplitude
+// variables shared by name between pre and post, see span/symbolic.hh). With
+// symbolic automata nothing is pruned and while loops give UnsupportedInput.
 namespace AUTOQ::AQHL {
 struct Config {
     AUTOQ::Span::Limits limits{};
@@ -34,15 +39,13 @@ struct Config {
     bool prune = true;
 };
 
-struct LoopResult {
-    Aut invariant;
-    AUTOQ::Span::Result status;
-    std::size_t iterations = 0;
-};
-
+template<class A = Aut>
 class Prover {
 public:
-    Prover(ProofTree& tree, const AUTOQ::QasmRegexes& re, const std::vector<int>& perm,
+    using Aut = A;
+    static constexpr bool symbolic = std::is_same_v<A, AUTOQ::SymbolicAutomata>;
+
+    Prover(ProofTree<A>& tree, const AUTOQ::QasmRegexes& re, const std::vector<int>& perm,
            int qubits, const Config& config)
         : tree_(tree), re_(re), perm_(perm), qubits_(qubits), config_(config) {}
 
@@ -52,7 +55,10 @@ public:
         options.limits = config_.limits;
         Obligation o;
         o.text = tree_.names.at(from) + " ⊆span " + tree_.names.at(to);
-        o.result = AUTOQ::Span::check_inclusion(tree_.predicates.at(from), tree_.predicates.at(to), options);
+        if constexpr (symbolic)
+            o.result = AUTOQ::Span::Sym::check_inclusion(tree_.predicates.at(from), tree_.predicates.at(to), options);
+        else
+            o.result = AUTOQ::Span::check_inclusion(tree_.predicates.at(from), tree_.predicates.at(to), options);
         return o;
     }
 
@@ -67,22 +73,34 @@ public:
     }
 
 private:
-    ProofTree& tree_;
+    struct LoopResult {
+        Aut invariant;
+        AUTOQ::Span::Result status;
+        std::size_t iterations = 0;
+    };
+
+    ProofTree<A>& tree_;
     const AUTOQ::QasmRegexes& re_;
     const std::vector<int>& perm_;
     int qubits_;
     Config config_;
 
     // Removes linearly dependent generators; appends a note when it did.
+    // Symbolic automata are never pruned.
     Aut tidy(Aut a, std::string* note = nullptr) const {
-        if (!config_.prune) return a;
-        AUTOQ::Span::Options options;
-        options.qubits = qubits_;
-        options.limits = config_.limits;
-        AUTOQ::Span::PruneResult r = AUTOQ::Span::prune(a, options);
-        if (!r.pruned) return a;
-        if (note) *note += " [pruned " + std::to_string(r.before) + " -> " + std::to_string(r.after) + " generators]";
-        return r.automaton;
+        if constexpr (symbolic) {
+            (void)note;
+            return a;
+        } else {
+            if (!config_.prune) return a;
+            AUTOQ::Span::Options options;
+            options.qubits = qubits_;
+            options.limits = config_.limits;
+            AUTOQ::Span::PruneResult r = AUTOQ::Span::prune(a, options);
+            if (!r.pruned) return a;
+            if (note) *note += " [pruned " + std::to_string(r.before) + " -> " + std::to_string(r.after) + " generators]";
+            return r.automaton;
+        }
     }
 
     Aut project(const Aut& a, int qubit, bool outcome, std::string* note = nullptr) const {
@@ -121,21 +139,29 @@ private:
     }
 
     LoopResult fixpoint(const Stmt& s, const Aut& entry) const {
-        AUTOQ::Span::Options options;
-        options.qubits = qubits_;
-        options.limits = config_.limits;
-        const bool continue_outcome = !s.negate;
-        Aut r = entry;
-        for (std::size_t k = 0; k < config_.max_iterations; ++k) {
-            Aut next = image(s.body, project(r, s.qubit, continue_outcome));
-            AUTOQ::Span::Result res = AUTOQ::Span::check_inclusion(next, r, options);
-            if (res.outcome != AUTOQ::Span::Outcome::NotIncluded) return LoopResult{r, res, k};
-            r = tidy(r || next);
+        if constexpr (symbolic) {
+            (void)s;
+            LoopResult unsupported{entry, AUTOQ::Span::Result{}, 0};
+            unsupported.status.outcome = AUTOQ::Span::Outcome::UnsupportedInput;
+            unsupported.status.message = "while loops are not supported with symbolic amplitudes";
+            return unsupported;
+        } else {
+            AUTOQ::Span::Options options;
+            options.qubits = qubits_;
+            options.limits = config_.limits;
+            const bool continue_outcome = !s.negate;
+            Aut r = entry;
+            for (std::size_t k = 0; k < config_.max_iterations; ++k) {
+                Aut next = image(s.body, project(r, s.qubit, continue_outcome));
+                AUTOQ::Span::Result res = AUTOQ::Span::check_inclusion(next, r, options);
+                if (res.outcome != AUTOQ::Span::Outcome::NotIncluded) return LoopResult{r, res, k};
+                r = tidy(r || next);
+            }
+            AUTOQ::Span::Result limit;
+            limit.outcome = AUTOQ::Span::Outcome::ResourceLimit;
+            limit.message = "loop fixpoint iteration limit reached";
+            return LoopResult{r, limit, config_.max_iterations};
         }
-        AUTOQ::Span::Result limit;
-        limit.outcome = AUTOQ::Span::Outcome::ResourceLimit;
-        limit.message = "loop fixpoint iteration limit reached";
-        return LoopResult{r, limit, config_.max_iterations};
     }
 
     std::string projection_origin(std::size_t from, int qubit, bool outcome, const std::string& role) const {
