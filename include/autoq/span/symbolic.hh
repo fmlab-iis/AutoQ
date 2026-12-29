@@ -1,6 +1,7 @@
 #ifndef AUTOQ_SPAN_SYMBOLIC_HH
 #define AUTOQ_SPAN_SYMBOLIC_HH
 
+#include <cctype>
 #include <cstddef>
 #include <functional>
 #include <limits>
@@ -25,6 +26,10 @@
 // provably zero means some valuation satisfying the constraint leaves the span,
 // so the answer is NotIncluded. Variables that occur only in B are not supported
 // (UnsupportedInput); an SMT solver answer of unknown gives ResourceLimit.
+//
+// Constraint strings are a sequence of SMT terms that are implicitly conjoined
+// (automaton union appends them, so "true" may be repeated). They are normalized
+// to a single term before use.
 //
 // Fast paths without SMT: D_B = true makes the implication trivial. While the
 // constraint is exactly true every valuation is allowed, so a nonzero constant is
@@ -62,11 +67,48 @@ struct CompressedRun {
 namespace impl {
 struct SmtUnknown {};
 
+inline bool is_true_atom(const std::string& t) {
+    if (t.empty() || t.size() % 4 != 0) return false;
+    for (std::size_t k = 0; k < t.size(); k += 4)
+        if (t.compare(k, 4, "true") != 0) return false;
+    return true;
+}
+
+// Splits the string into top-level SMT terms, drops the atom true (possibly
+// repeated, as produced by concatenating the constraints of two automata), and
+// returns one term: true, the single remaining term, or their conjunction.
+inline std::string normalized_constraints(const std::string& s) {
+    std::vector<std::string> terms;
+    const std::size_t n = s.size();
+    std::size_t i = 0;
+    while (i < n) {
+        if (std::isspace(static_cast<unsigned char>(s[i]))) { ++i; continue; }
+        std::size_t j = i;
+        if (s[i] == '(') {
+            int depth = 0;
+            do {
+                if (s[j] == '(') ++depth;
+                else if (s[j] == ')') --depth;
+                ++j;
+            } while (j < n && depth > 0);
+            if (depth != 0) throw std::invalid_argument("Unbalanced parentheses in constraints");
+        } else {
+            while (j < n && !std::isspace(static_cast<unsigned char>(s[j])) && s[j] != '(' && s[j] != ')') ++j;
+            if (j == i) throw std::invalid_argument("Unbalanced parentheses in constraints");
+        }
+        std::string term = s.substr(i, j - i);
+        if (!is_true_atom(term)) terms.push_back(std::move(term));
+        i = j;
+    }
+    if (terms.empty()) return "true";
+    if (terms.size() == 1) return terms.front();
+    std::string result = "(and";
+    for (const auto& t : terms) result += " " + t;
+    return result + ")";
+}
+
 inline std::string trimmed_constraints(const SAut& a) {
-    const auto begin = a.constraints.find_first_not_of(" \t\r\n");
-    if (begin == std::string::npos) return "true";
-    const auto end = a.constraints.find_last_not_of(" \t\r\n");
-    return a.constraints.substr(begin, end - begin + 1);
+    return normalized_constraints(a.constraints);
 }
 
 inline std::set<std::string> constraint_vars(const SAut& a, const std::string& constraints) {
