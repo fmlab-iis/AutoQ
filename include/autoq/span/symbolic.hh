@@ -37,7 +37,8 @@
 // origin and nonzero elsewhere. The fast paths are disabled as soon as the
 // constraint is anything else (after a case split or if the user wrote one), so
 // they cannot disagree with the full check, e.g. on an unsatisfiable constraint.
-// smt_calls() counts the solver calls made since reset_smt_calls().
+// Satisfiability answers are memoized by query text. smt_calls() counts the
+// solver calls actually made since reset_smt_calls(), which also clears the memo.
 namespace AUTOQ::Span::Sym {
 using SAut = AUTOQ::SymbolicAutomata;
 using SState = SAut::State;
@@ -49,7 +50,14 @@ inline std::size_t& smt_calls() {
     static std::size_t count = 0;
     return count;
 }
-inline void reset_smt_calls() { smt_calls() = 0; }
+inline std::map<std::string, bool>& sat_memo() {
+    static std::map<std::string, bool> memo;
+    return memo;
+}
+inline void reset_smt_calls() {
+    smt_calls() = 0;
+    sat_memo().clear();
+}
 
 struct Transition {
     SAut::SymbolTag label;
@@ -125,13 +133,17 @@ inline std::string declarations(const std::set<std::string>& vars) {
 }
 
 inline bool sat(const std::string& declared, const std::string& assertion) {
+    const std::string key = declared + assertion;
+    auto& memo = sat_memo();
+    const auto found = memo.find(key);
+    if (found != memo.end()) return found->second;
     ++smt_calls();
     z3::context c;
     z3::solver s(c);
     s.from_string((declared + "(assert " + assertion + ")").c_str());
     const auto r = s.check();
-    if (r == z3::sat) return true;
-    if (r == z3::unsat) return false;
+    if (r == z3::unsat) { memo[key] = false; return false; }
+    if (r == z3::sat) { memo[key] = true; return true; }
     throw SmtUnknown{};
 }
 
