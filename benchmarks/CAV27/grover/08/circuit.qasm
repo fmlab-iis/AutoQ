@@ -1,0 +1,107 @@
+OPENQASM 3;
+include "stdgates.inc";
+qubit[14] qb;
+bit[14] outcome;
+
+// line 1: q := H^{(x)d} q
+h qb[0];
+h qb[1];
+h qb[2];
+h qb[3];
+h qb[4];
+h qb[5];
+h qb[6];
+h qb[7];
+
+// line 2: while M[r] = 1 do   (M0 = |R><R|: outcome 1 exits the loop)
+outcome[8] = measure qb[8];
+while (!outcome[8]) {
+// line 3: q := U_omega q  (phase flip on the marked items 00x)
+x qb[0];
+x qb[1];
+cz qb[0], qb[1];
+x qb[0];
+x qb[1];
+// line 4: q := H^{(x)d} q
+h qb[0];
+h qb[1];
+h qb[2];
+h qb[3];
+h qb[4];
+h qb[5];
+h qb[6];
+h qb[7];
+// line 5: q := Ph q,  Ph = 2|0><0| - I = -(X^n . C^{n-1}Z . X^n)
+x qb[0];
+x qb[1];
+x qb[2];
+x qb[3];
+x qb[4];
+x qb[5];
+x qb[6];
+x qb[7];
+h qb[7];
+ccx qb[0], qb[1], qb[9];
+ccx qb[9], qb[2], qb[10];
+ccx qb[10], qb[3], qb[11];
+ccx qb[11], qb[4], qb[12];
+ccx qb[12], qb[5], qb[13];
+ccx qb[13], qb[6], qb[7];
+ccx qb[12], qb[5], qb[13];
+ccx qb[11], qb[4], qb[12];
+ccx qb[10], qb[3], qb[11];
+ccx qb[9], qb[2], qb[10];
+ccx qb[0], qb[1], qb[9];
+h qb[7];
+x qb[0];
+x qb[1];
+x qb[2];
+x qb[3];
+x qb[4];
+x qb[5];
+x qb[6];
+x qb[7];
+x qb[0];
+z qb[0];
+x qb[0];
+z qb[0];
+// line 6: q := H^{(x)d} q
+h qb[0];
+h qb[1];
+h qb[2];
+h qb[3];
+h qb[4];
+h qb[5];
+h qb[6];
+h qb[7];
+// line 7: r := U_+ r  (R = 1: increment of the 1-qubit counter)
+x qb[8];
+outcome[8] = measure qb[8];
+}  // line 8: od
+
+// line 9: if (box m . N[q] = m -> skip) fi  (measure q in the computational basis)
+outcome[0] = measure qb[0];
+if (outcome[0]) {
+}
+outcome[1] = measure qb[1];
+if (outcome[1]) {
+}
+outcome[2] = measure qb[2];
+if (outcome[2]) {
+}
+outcome[3] = measure qb[3];
+if (outcome[3]) {
+}
+outcome[4] = measure qb[4];
+if (outcome[4]) {
+}
+outcome[5] = measure qb[5];
+if (outcome[5]) {
+}
+outcome[6] = measure qb[6];
+if (outcome[6]) {
+}
+outcome[7] = measure qb[7];
+if (outcome[7]) {
+}
+// line 10: assert(q, sum_i |s_i><s_i|)  is checked against post.hsl
