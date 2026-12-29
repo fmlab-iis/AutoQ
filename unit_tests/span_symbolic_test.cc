@@ -70,11 +70,14 @@ BOOST_AUTO_TEST_CASE(swapped_amplitudes_are_not_included) {
     BOOST_CHECK(run(a, b) == Outcome::NotIncluded);
 }
 
-BOOST_AUTO_TEST_CASE(inside_standard_basis) {
+// With constraints true and constant pivots, no SMT query is needed.
+BOOST_AUTO_TEST_CASE(inside_standard_basis_without_smt) {
     REQUIRE_EXACT_BACKEND();
     const auto a = make({{var("a"), var("b")}}, "true", AB);
     const auto basis = make({{num(1), num(0)}, {num(0), num(1)}}, "true", {});
+    AUTOQ::Span::Sym::reset_smt_calls();
     BOOST_CHECK(run(a, basis) == Outcome::Included);
+    BOOST_CHECK_EQUAL(AUTOQ::Span::Sym::smt_calls(), 0U);
 }
 
 // b = 0 is forced by the constraint of the source, so (a,b) lies in span{(1,0)}.

@@ -18,19 +18,33 @@
 // between the two automata. Let D_A and D_B be their constraints. The check is
 //   for all x: D_A(x) => D_B(x) and v(x) in span{ g(x) : g a run of B }
 // for every run v of A. For each run v the equations M(x) c = w(x) are reduced
-// exactly over the polynomial ring. A pivot is used only if an SMT query proves
-// it is nonzero under the current constraint; an entry is dropped only if the
-// constraint proves it is zero. If an entry is neither, the constraint is split
-// into (entry != 0) and (entry = 0) and both branches must be consistent. A
-// residual that is not provably zero means some valuation satisfying the
-// constraint leaves the span, so the answer is NotIncluded. Variables that occur
-// only in B are not supported (UnsupportedInput).
+// exactly over the polynomial ring. A pivot is used only if it is proved nonzero
+// under the current constraint; an entry is dropped only if it is proved zero.
+// If an entry is neither, the constraint is split into (entry != 0) and
+// (entry = 0) and both branches must be consistent. A residual that is not
+// provably zero means some valuation satisfying the constraint leaves the span,
+// so the answer is NotIncluded. Variables that occur only in B are not supported
+// (UnsupportedInput); an SMT solver answer of unknown gives ResourceLimit.
+//
+// Fast paths without SMT: D_B = true makes the implication trivial. While the
+// constraint is exactly true every valuation is allowed, so a nonzero constant is
+// nonzero, and a nonconstant polynomial without constant term is zero at the
+// origin and nonzero elsewhere. The fast paths are disabled as soon as the
+// constraint is anything else (after a case split or if the user wrote one), so
+// they cannot disagree with the full check, e.g. on an unsatisfiable constraint.
+// smt_calls() counts the solver calls made since reset_smt_calls().
 namespace AUTOQ::Span::Sym {
 using SAut = AUTOQ::SymbolicAutomata;
 using SState = SAut::State;
 using Poly = AUTOQ::Complex::SymbolicComplex;
 
 enum class Sign { Zero, NonZero, Mixed };
+
+inline std::size_t& smt_calls() {
+    static std::size_t count = 0;
+    return count;
+}
+inline void reset_smt_calls() { smt_calls() = 0; }
 
 struct Transition {
     SAut::SymbolTag label;
@@ -46,6 +60,8 @@ struct CompressedRun {
 };
 
 namespace impl {
+struct SmtUnknown {};
+
 inline std::string trimmed_constraints(const SAut& a) {
     const auto begin = a.constraints.find_first_not_of(" \t\r\n");
     if (begin == std::string::npos) return "true";
@@ -67,13 +83,14 @@ inline std::string declarations(const std::set<std::string>& vars) {
 }
 
 inline bool sat(const std::string& declared, const std::string& assertion) {
+    ++smt_calls();
     z3::context c;
     z3::solver s(c);
     s.from_string((declared + "(assert " + assertion + ")").c_str());
     const auto r = s.check();
     if (r == z3::sat) return true;
     if (r == z3::unsat) return false;
-    throw std::invalid_argument("The SMT solver returned unknown");
+    throw SmtUnknown{};
 }
 
 inline std::string nonzero_clause(const Poly& p) {
@@ -87,22 +104,33 @@ inline std::string zero_clause(const Poly& p) {
 class Oracle {
     std::string constraints_;
     std::set<std::string> vars_;
+    bool trivial_;
     mutable std::map<std::string, Sign> cache_;
 public:
     explicit Oracle(const SAut& source)
         : constraints_(trimmed_constraints(source)),
-          vars_(constraint_vars(source, constraints_)) {}
+          vars_(constraint_vars(source, constraints_)),
+          trivial_(constraints_ == "true") {}
 
     Oracle strengthened(const std::string& clause, const Poly& p) const {
         Oracle o = *this;
         o.constraints_ = "(and " + constraints_ + " " + clause + ")";
         for (const auto& v : p.vars()) o.vars_.insert(v);
+        o.trivial_ = false;
         o.cache_.clear();
         return o;
     }
 
     Sign sign(const Poly& p) const {
         if (p.empty()) return Sign::Zero;
+        if (trivial_) {
+            bool any_nonzero = false;
+            for (const auto& kv : p)
+                if (!kv.second.isZero()) any_nonzero = true;
+            if (!any_nonzero) return Sign::Zero;
+            if (p.isConst()) return Sign::NonZero;
+            if (p.find(AUTOQ::Complex::Term()) == p.end()) return Sign::Mixed;
+        }
         const std::string key = p.realToSMT() + "|" + p.imagToSMT();
         const auto found = cache_.find(key);
         if (found != cache_.end()) return found->second;
@@ -123,6 +151,7 @@ public:
     // True iff the current constraint implies the constraints of target.
     bool implies(const SAut& target) const {
         const std::string d_b = trimmed_constraints(target);
+        if (d_b == "true") return true;
         std::set<std::string> vars = vars_;
         for (const auto& v : constraint_vars(target, d_b)) vars.insert(v);
         return !sat(declarations(vars), "(and " + constraints_ + " (not " + d_b + "))");
@@ -399,6 +428,9 @@ inline Result check_inclusion(const SAut& a, const SAut& b, Options options) {
     } catch (const AUTOQ::Span::detail::BudgetExceeded&) {
         result.outcome = Outcome::ResourceLimit;
         result.message = "Search resource limit exceeded; no inclusion conclusion";
+    } catch (const impl::SmtUnknown&) {
+        result.outcome = Outcome::ResourceLimit;
+        result.message = "The SMT solver returned unknown; no inclusion conclusion";
     } catch (const std::invalid_argument& e) {
         result.outcome = Outcome::UnsupportedInput;
         result.message = e.what();
