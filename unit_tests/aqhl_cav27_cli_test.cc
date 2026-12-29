@@ -19,7 +19,9 @@
 
 // aqhl on the CAV27 benchmarks (benchmarks/CAV27): teleport, rus, hhl_pre_zero and
 // hhl_pre_all. Correct circuits are VALID (exit code 0); buggy circuits are
-// INVALID (exit code 2).
+// INVALID (exit code 2). Teleport is symbolic: the message amplitudes a and b are
+// shared by pre and post, so it exercises the symbolic span inclusion path, which
+// prints an "SMT calls:" line. The other benchmarks are concrete.
 namespace {
 std::string quote(const std::string& s) {
     const std::string q(1, static_cast<char>(39));
@@ -53,34 +55,32 @@ bool contains(const std::string& text, const std::string& needle) {
     return text.find(needle) != std::string::npos;
 }
 void expect_valid(const std::string& dir, const std::string& pre, const std::string& circuit,
-                  const std::string& post, const std::string& result_line) {
+                  const std::string& post, const std::string& result_line, bool symbolic = false) {
     Run run;
     const auto r = run.aqhl(bench(dir, pre), bench(dir, circuit), bench(dir, post));
     BOOST_CHECK_MESSAGE(r.first == 0, r.second);
     BOOST_CHECK_MESSAGE(contains(r.second, result_line), r.second);
+    BOOST_CHECK_MESSAGE(contains(r.second, "SMT calls:") == symbolic, r.second);
 }
 void expect_invalid(const std::string& dir, const std::string& pre, const std::string& circuit,
-                    const std::string& post, const std::string& result_line) {
+                    const std::string& post, const std::string& result_line, bool symbolic = false) {
     Run run;
     const auto r = run.aqhl(bench(dir, pre), bench(dir, circuit), bench(dir, post));
     BOOST_CHECK_MESSAGE(r.first == 2, r.second);
     BOOST_CHECK_MESSAGE(contains(r.second, "NotIncluded"), r.second);
     BOOST_CHECK_MESSAGE(contains(r.second, result_line), r.second);
+    BOOST_CHECK_MESSAGE(contains(r.second, "SMT calls:") == symbolic, r.second);
 }
 }
 
-// Teleportation (QIL Fig. 9) on |0>, |1> and |+>.
+// Teleportation (QIL Fig. 9) for every message a|0> + b|1>.
 BOOST_AUTO_TEST_CASE(teleport_circuit_is_valid) {
-    for (const char* t : {"0", "1", "plus"})
-        expect_valid("teleport", std::string("pre_") + t + ".hsl", "circuit.qasm",
-                     std::string("post_") + t + ".hsl", "Result: VALID (4 gates)");
+    expect_valid("teleport", "pre.hsl", "circuit.qasm", "post.hsl", "Result: VALID (4 gates)", true);
 }
 
-// The buggy version swaps the X and Z corrections and must be rejected on all three inputs.
+// The buggy version swaps the X and Z corrections and must be rejected.
 BOOST_AUTO_TEST_CASE(teleport_buggy_is_invalid) {
-    for (const char* t : {"0", "1", "plus"})
-        expect_invalid("teleport", std::string("pre_") + t + ".hsl", "buggy.qasm",
-                       std::string("post_") + t + ".hsl", "Result: INVALID (4 gates)");
+    expect_invalid("teleport", "pre.hsl", "buggy.qasm", "post.hsl", "Result: INVALID (4 gates)", true);
 }
 
 BOOST_AUTO_TEST_CASE(rus_circuit_is_valid) {
