@@ -19,6 +19,7 @@ set(TESTS
   "radical_tuple_test"
   "span_inclusion_test"
   "span_inclusion_cli_test"
+  "span_symbolic_test"
 )
 
 foreach (TEST ${TESTS})

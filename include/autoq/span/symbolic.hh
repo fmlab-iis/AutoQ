@@ -337,10 +337,10 @@ inline Result check_inclusion(const SAut& a, const SAut& b, Options options) {
             result.message = "The constraints of the source do not imply the constraints of the target";
             return result;
         }
-        std::vector<impl::CompressedRun> basis;
+        std::vector<CompressedRun> basis;
         result.outcome = Outcome::Included;
         impl::enumerate(b, bi, options.qubits, options.limits, result.stats,
-            result.stats.b_runs, [&](const impl::CompressedRun& run) {
+            result.stats.b_runs, [&](const CompressedRun& run) {
                 if (options.limits.basis && basis.size() >= options.limits.basis)
                     throw AUTOQ::Span::detail::BudgetExceeded{};
                 basis.push_back(run);
@@ -348,7 +348,7 @@ inline Result check_inclusion(const SAut& a, const SAut& b, Options options) {
                 return true;
             });
         impl::enumerate(a, ai, options.qubits, options.limits, result.stats,
-            result.stats.a_runs, [&](const impl::CompressedRun& run) {
+            result.stats.a_runs, [&](const CompressedRun& run) {
                 if (impl::member(run, basis, oracle, options.limits, result.stats)) return true;
                 result.outcome = Outcome::NotIncluded;
                 result.message = "Some valuation satisfying the constraints leaves the span";
