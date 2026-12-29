@@ -39,6 +39,8 @@
 // they cannot disagree with the full check, e.g. on an unsatisfiable constraint.
 // Satisfiability answers are memoized by query text. smt_calls() counts the
 // solver calls actually made since reset_smt_calls(), which also clears the memo.
+// All queries share one Z3 context (creating a context dominated the run time);
+// each query uses a fresh solver, so queries do not affect each other.
 namespace AUTOQ::Span::Sym {
 using SAut = AUTOQ::SymbolicAutomata;
 using SState = SAut::State;
@@ -74,6 +76,11 @@ struct CompressedRun {
 
 namespace impl {
 struct SmtUnknown {};
+
+inline z3::context& z3_context() {
+    static z3::context context;
+    return context;
+}
 
 inline bool is_true_atom(const std::string& t) {
     if (t.empty() || t.size() % 4 != 0) return false;
@@ -138,8 +145,7 @@ inline bool sat(const std::string& declared, const std::string& assertion) {
     const auto found = memo.find(key);
     if (found != memo.end()) return found->second;
     ++smt_calls();
-    z3::context c;
-    z3::solver s(c);
+    z3::solver s(z3_context());
     s.from_string((declared + "(assert " + assertion + ")").c_str());
     const auto r = s.check();
     if (r == z3::unsat) { memo[key] = false; return false; }
