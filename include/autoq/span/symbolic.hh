@@ -17,14 +17,14 @@
 // Span inclusion for SymbolicAutomata. Amplitude variables are shared by name
 // between the two automata. Let D_A and D_B be their constraints. The check is
 //   for all x: D_A(x) => D_B(x) and v(x) in span{ g(x) : g a run of B }
-// for every run v of A. The linear system M(x) c = w(x) is solved by exact
-// elimination over the polynomial ring: a pivot is used only if an SMT query
-// proves it is nonzero on D_A, and an entry is dropped only if D_A proves it
-// is zero. A residual that is not provably zero on D_A means some valuation in
-// D_A leaves the span, so the answer is NotIncluded. If no entry of a column is
-// provably zero or nonzero the check would need a case split, which is not
-// supported; the result is UnsupportedInput. Variables that occur only in B are
-// not supported either.
+// for every run v of A. For each run v the equations M(x) c = w(x) are reduced
+// exactly over the polynomial ring. A pivot is used only if an SMT query proves
+// it is nonzero under the current constraint; an entry is dropped only if the
+// constraint proves it is zero. If an entry is neither, the constraint is split
+// into (entry != 0) and (entry = 0) and both branches must be consistent. A
+// residual that is not provably zero means some valuation satisfying the
+// constraint leaves the span, so the answer is NotIncluded. Variables that occur
+// only in B are not supported (UnsupportedInput).
 namespace AUTOQ::Span::Sym {
 using SAut = AUTOQ::SymbolicAutomata;
 using SState = SAut::State;
@@ -76,7 +76,14 @@ inline bool sat(const std::string& declared, const std::string& assertion) {
     throw std::invalid_argument("The SMT solver returned unknown");
 }
 
-// Facts about polynomials under the constraint D of the source automaton.
+inline std::string nonzero_clause(const Poly& p) {
+    return "(or (distinct " + p.realToSMT() + " 0.0) (distinct " + p.imagToSMT() + " 0.0))";
+}
+inline std::string zero_clause(const Poly& p) {
+    return "(and (= " + p.realToSMT() + " 0.0) (= " + p.imagToSMT() + " 0.0))";
+}
+
+// Facts about polynomials under a constraint D.
 class Oracle {
     std::string constraints_;
     std::set<std::string> vars_;
@@ -85,23 +92,27 @@ public:
     explicit Oracle(const SAut& source)
         : constraints_(trimmed_constraints(source)),
           vars_(constraint_vars(source, constraints_)) {}
-    const std::string& constraints() const { return constraints_; }
-    const std::set<std::string>& vars() const { return vars_; }
+
+    Oracle strengthened(const std::string& clause, const Poly& p) const {
+        Oracle o = *this;
+        o.constraints_ = "(and " + constraints_ + " " + clause + ")";
+        for (const auto& v : p.vars()) o.vars_.insert(v);
+        o.cache_.clear();
+        return o;
+    }
 
     Sign sign(const Poly& p) const {
         if (p.empty()) return Sign::Zero;
-        const std::string re = p.realToSMT();
-        const std::string im = p.imagToSMT();
-        const std::string key = re + "|" + im;
+        const std::string key = p.realToSMT() + "|" + p.imagToSMT();
         const auto found = cache_.find(key);
         if (found != cache_.end()) return found->second;
         std::set<std::string> vars = vars_;
         for (const auto& v : p.vars()) vars.insert(v);
         const std::string head = declarations(vars);
         Sign result;
-        if (!sat(head, "(and " + constraints_ + " (or (distinct " + re + " 0.0) (distinct " + im + " 0.0)))"))
+        if (!sat(head, "(and " + constraints_ + " " + nonzero_clause(p) + ")"))
             result = Sign::Zero;
-        else if (sat(head, "(and " + constraints_ + " (= " + re + " 0.0) (= " + im + " 0.0))"))
+        else if (sat(head, "(and " + constraints_ + " " + zero_clause(p) + ")"))
             result = Sign::Mixed;
         else
             result = Sign::NonZero;
@@ -109,7 +120,7 @@ public:
         return result;
     }
 
-    // True iff D_source implies the constraints of target.
+    // True iff the current constraint implies the constraints of target.
     bool implies(const SAut& target) const {
         const std::string d_b = trimmed_constraints(target);
         std::set<std::string> vars = vars_;
@@ -120,21 +131,24 @@ public:
 
 // Exact row reduction of [M | w] over the polynomial ring, guarded by the oracle.
 class System {
-    const Oracle& oracle_;
+    Oracle oracle_;
     std::size_t variables_;
     std::vector<std::pair<std::size_t, std::vector<Poly>>> pivots_;
-    bool consistent_ = true;
 public:
-    System(const Oracle& oracle, std::size_t variables) : oracle_(oracle), variables_(variables) {}
-    // Returns false iff the system is inconsistent for some valuation satisfying D.
-    bool add(std::vector<Poly> row) {
+    enum class Status { Absorbed, Inconsistent, NeedsSplit };
+    System(Oracle oracle, std::size_t variables) : oracle_(std::move(oracle)), variables_(variables) {}
+
+    // Reduces row in place. Absorbed: the row is a new pivot or redundant.
+    // Inconsistent: some valuation satisfying the constraint has no solution.
+    // NeedsSplit: row[column] (returned in split) is neither provably zero nor
+    // provably nonzero; the caller must split on it.
+    Status add(std::vector<Poly>& row, Poly& split, std::size_t& column) {
         if (row.size() != variables_ + 1)
             throw std::invalid_argument("Wrong augmented row width");
-        if (!consistent_) return false;
-        for (const auto& [column, pivot] : pivots_) {
-            const Poly factor = row[column];
+        for (const auto& [col, pivot] : pivots_) {
+            const Poly factor = row[col];
             if (factor.empty()) continue;
-            const Poly scale = pivot[column];
+            const Poly scale = pivot[col];
             for (std::size_t j = 0; j <= variables_; ++j) {
                 Poly value = scale * row[j] - factor * pivot[j];
                 value.fraction_simplification();
@@ -146,17 +160,45 @@ public:
             switch (oracle_.sign(row[j])) {
                 case Sign::Zero: continue;
                 case Sign::NonZero:
-                    pivots_.emplace_back(j, std::move(row));
-                    return true;
+                    pivots_.emplace_back(j, row);
+                    return Status::Absorbed;
                 case Sign::Mixed:
-                    throw std::invalid_argument("Symbolic inclusion needs a case split on a pivot");
+                    split = row[j];
+                    column = j;
+                    return Status::NeedsSplit;
             }
         }
-        if (oracle_.sign(row.back()) == Sign::Zero) return true;
-        consistent_ = false;
-        return false;
+        return oracle_.sign(row.back()) == Sign::Zero ? Status::Absorbed : Status::Inconsistent;
+    }
+    void push_pivot(std::size_t column, std::vector<Poly> row) {
+        pivots_.emplace_back(column, std::move(row));
+    }
+    System strengthened(const std::string& clause, const Poly& p) const {
+        System s(*this);
+        s.oracle_ = oracle_.strengthened(clause, p);
+        return s;
     }
 };
+
+// True iff for every valuation satisfying the constraint, all rows are consistent.
+inline bool all_consistent(const std::vector<std::vector<Poly>>& rows, std::size_t from, System sys) {
+    for (std::size_t i = from; i < rows.size(); ++i) {
+        std::vector<Poly> row = rows[i];
+        Poly split;
+        std::size_t column = 0;
+        switch (sys.add(row, split, column)) {
+            case System::Status::Absorbed: continue;
+            case System::Status::Inconsistent: return false;
+            case System::Status::NeedsSplit: {
+                System nonzero = sys.strengthened(nonzero_clause(split), split);
+                nonzero.push_pivot(column, row);
+                if (!all_consistent(rows, i + 1, std::move(nonzero))) return false;
+                return all_consistent(rows, i, sys.strengthened(zero_clause(split), split));
+            }
+        }
+    }
+    return true;
+}
 
 using Index = std::map<SState, std::vector<Transition>>;
 inline Index index_automaton(const SAut& aut) {
@@ -257,7 +299,7 @@ inline bool member(const CompressedRun& target, const std::vector<CompressedRun>
     Tuple roots;
     for (const auto* r : runs) roots.push_back(r->root());
     std::set<Tuple> frontier{roots};
-    System solver(oracle, basis.size());
+    std::vector<std::vector<Poly>> rows;
     for (std::size_t d = 0; d < layers; ++d) {
         std::set<Tuple> next;
         for (const auto& tuple : frontier) {
@@ -275,7 +317,7 @@ inline bool member(const CompressedRun& target, const std::vector<CompressedRun>
                     throw std::invalid_argument("Invalid compressed target leaf");
                 equation.push_back(t.label.symbol().complex);
                 AUTOQ::Span::detail::tick(stats.equations, limits.equations);
-                if (!solver.add(std::move(equation))) return false;
+                rows.push_back(std::move(equation));
             } else {
                 for (std::size_t side = 0; side < 2; ++side) {
                     Tuple child;
@@ -293,7 +335,7 @@ inline bool member(const CompressedRun& target, const std::vector<CompressedRun>
         }
         frontier = std::move(next);
     }
-    return true;
+    return all_consistent(rows, 0, System(oracle, basis.size()));
 }
 
 inline void collect_leaf_vars(const Index& index, std::set<std::string>& out) {
