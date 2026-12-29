@@ -5,17 +5,18 @@
 # writes table.csv, prints the aligned table, and with --latex also table.tex.
 #
 # Usage:  bash CAV27_table.sh [--latex]
-# Env:    TIMEOUT=300  (only used for the ">300s" label of timed-out rows)
+# (the timeout shown for TO rows is read from the first line of results.tsv)
 # =============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TIMEOUT="${TIMEOUT:-300}"
 cd "$SCRIPT_DIR"
 
 if [ ! -s results.tsv ]; then
     echo "[!] results.tsv not found or empty. Run: bash CAV27_run.sh"
     exit 1
 fi
+
+TIMEOUT=$(sed -n 's/^# timeout=//p' results.tsv)
 
 fmt_time() {   # seconds -> 116ms / 1.2s / 1m12s
     awk -v t="$1" 'BEGIN {
@@ -28,6 +29,7 @@ OUT="table.csv"
 echo "program,qubits,gates,result,time,memory" > "$OUT"
 
 while IFS=$'\t' read -r label qubits kind rc t kb; do
+    [[ "$label" == \#* ]] && continue
     verdict=$(grep -oE 'Result: [A-Z]+ \([0-9]+ gates\)' "logs/${label}.log" 2>/dev/null | tail -n 1)
     expected="VALID"; [[ "$label" == *_bug ]] && expected="INVALID"
     if [ "$kind" = "TO" ]; then

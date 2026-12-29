@@ -7,7 +7,7 @@
 # Build the table afterwards with:  bash CAV27_table.sh [--latex]
 #
 # Usage:  bash CAV27_run.sh
-# Env:    TIMEOUT=300 (seconds per run)   MEM_GB=0 (address-space limit, 0 = none)
+# Env:    TIMEOUT=900 (seconds per run, the only place it is set)   MEM_GB=0 (address-space limit, 0 = none)
 #         CAV27_CASES="coin_flip hhl_pre_all teleport rus"  (programs before grover)
 #         AUTOQ_BIN=path/to/autoq
 # =============================================================================
@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BENCHMARK_BASE="$SCRIPT_DIR"                      # benchmarks/CAV27
 REPO_ROOT="$(dirname "$(dirname "$BENCHMARK_BASE")")"
 AUTOQ_BIN="${AUTOQ_BIN:-${REPO_ROOT}/build/cli/autoq}"
-TIMEOUT="${TIMEOUT:-300}"
+TIMEOUT="${TIMEOUT:-900}"
 MEM_GB="${MEM_GB:-0}"
 FIXED=(${CAV27_CASES:-coin_flip hhl_pre_all teleport rus})
 
@@ -49,7 +49,7 @@ run_case() {
 }
 
 mkdir -p logs
-: > results.tsv
+printf "# timeout=%s\n" "$TIMEOUT" > results.tsv
 
 echo "Running CAV27 programs..."
 echo "========================="
