@@ -17,8 +17,8 @@
 #define AUTOQ_SOURCE_DIR "."
 #endif
 
-// aqhl on the CAV27 benchmarks (benchmarks/CAV27): teleport, rus, hhl_pre_zero and
-// hhl_pre_all. Correct circuits are VALID (exit code 0); buggy circuits are
+// aqhl on the CAV27 benchmarks (benchmarks/CAV27): teleport, rus and hhl, plus
+// hhl_pre_zero from benchmarks/all. Correct circuits are VALID (exit code 0); buggy circuits are
 // INVALID (exit code 2). Teleport is symbolic: the message amplitudes a and b are
 // shared by pre and post, so it exercises the symbolic span inclusion path, which
 // prints an "SMT calls:" line. The other benchmarks are concrete.
@@ -93,9 +93,9 @@ BOOST_AUTO_TEST_CASE(rus_buggy_is_invalid) {
 
 // HHL as a repeat-until-success loop: a concrete zero state and the set of all basis states.
 BOOST_AUTO_TEST_CASE(hhl_pre_zero_is_valid) {
-    expect_valid("hhl_pre_zero", "pre.hsl", "circuit.qasm", "post.hsl", "Result: VALID (71 gates)");
+    expect_valid("../all/hhl_pre_zero", "pre.hsl", "circuit.qasm", "post.hsl", "Result: VALID (71 gates)");
 }
 
-BOOST_AUTO_TEST_CASE(hhl_pre_all_is_valid) {
-    expect_valid("hhl_pre_all", "pre.hsl", "circuit.qasm", "post.hsl", "Result: VALID (75 gates)");
+BOOST_AUTO_TEST_CASE(hhl_is_valid) {
+    expect_valid("hhl", "pre.hsl", "circuit.qasm", "post.hsl", "Result: VALID (75 gates)");
 }

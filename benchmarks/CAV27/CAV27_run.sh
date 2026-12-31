@@ -8,7 +8,7 @@
 #
 # Usage:  bash CAV27_run.sh
 # Env:    TIMEOUT=900 (seconds per run, the only place it is set)   MEM_GB=0 (address-space limit, 0 = none)
-#         CAV27_CASES="coin_flip hhl_pre_all teleport rus"  (programs before grover)
+#         CAV27_CASES="coin_flip hhl teleport rus"  (programs before grover)
 #         AUTOQ_BIN=path/to/autoq
 # =============================================================================
 
@@ -18,7 +18,7 @@ REPO_ROOT="$(dirname "$(dirname "$BENCHMARK_BASE")")"
 AUTOQ_BIN="${AUTOQ_BIN:-${REPO_ROOT}/build/cli/autoq}"
 TIMEOUT="${TIMEOUT:-900}"
 MEM_GB="${MEM_GB:-0}"
-FIXED=(${CAV27_CASES:-coin_flip hhl_pre_all teleport rus})
+FIXED=(${CAV27_CASES:-coin_flip hhl teleport rus})
 
 cd "$BENCHMARK_BASE"
 
