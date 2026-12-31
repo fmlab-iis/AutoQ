@@ -6,10 +6,12 @@
 #
 # Usage:  bash CAV27_table.sh [--latex]
 # (the timeout shown for TO rows is read from the first line of results.tsv)
+# Result: ✓ proved, ✗ violated, TO timeout, OOM out of memory.
 # =============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
+export PYTHONUTF8=1   # the result column contains ✓ and ✗
 
 if [ ! -s results.tsv ]; then
     echo "[!] results.tsv not found or empty. Run: bash CAV27_run.sh"
@@ -40,8 +42,8 @@ while IFS=$'\t' read -r label qubits kind rc t kb; do
         gates=$(echo "$verdict" | sed -E 's/.*\(([0-9]+) gates\)/\1/')
         verdict=$(echo "$verdict" | sed -E 's/Result: ([A-Z]+).*/\1/')
         case "$verdict" in
-            VALID) result="OK" ;;
-            INVALID) result="failed" ;;
+            VALID) result="✓" ;;
+            INVALID) result="✗" ;;
             *) result=$(echo "$verdict" | tr 'A-Z' 'a-z') ;;
         esac
         [ "$verdict" != "$expected" ] && echo "[!] ${label}: expected ${expected}, got ${verdict}" >&2

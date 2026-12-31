@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""csv_to_latex.py table.csv CAPTION LABEL : print the results table as a booktabs tabular."""
+"""csv_to_latex.py table.csv CAPTION LABEL : print the results table as a booktabs tabular
+(needs \\usepackage{booktabs,pifont})."""
 import csv, sys
 
 path, caption, label = sys.argv[1], sys.argv[2], sys.argv[3]
 rows = list(csv.reader(open(path)))
-esc = lambda s: s.replace("_", r"\_").replace(">", "$>$")
+esc = lambda s: s.replace("_", r"\_").replace(">", "$>$").replace("✓", r"\ding{51}").replace("✗", r"\ding{55}")
 print(r"\begin{table}[t]\centering\small")
 print(r"\caption{" + caption + "}\\label{" + label + "}")
 print(r"\begin{tabular}{lrrcrr}\toprule")
