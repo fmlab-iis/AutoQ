@@ -3,6 +3,7 @@
 #include <boost/test/unit_test.hpp>
 #include <random>
 #include "autoq/span/inclusion.hh"
+#include "autoq/span/prune.hh"
 #include "span_test_util.hh"
 using namespace AUTOQ::Span;
 using C = AUTOQ::Complex::Complex;
@@ -281,4 +282,111 @@ BOOST_AUTO_TEST_CASE(b_reduction_is_opt_in) {
         BOOST_CHECK(r.outcome==(reduce ? Outcome::Included : Outcome::ResourceLimit));
         o.limits=Limits{};
     }
+}
+
+// Membership of many vectors is decided by one elimination. Compare it with
+// checking every vector separately and with the dense rank oracle; a reported
+// index must be a vector outside the span. extend_basis must keep exactly the
+// vectors that a one-by-one greedy selection keeps, in the same order.
+BOOST_AUTO_TEST_CASE(batched_elimination_agrees_with_one_by_one) {
+    std::mt19937 rng(4242);
+    const Limits limits;
+    int inside=0, outside=0;
+    for(int trial=0;trial<200;++trial) {
+        const int n=1+trial%3, dimension=1<<n;
+        const auto random_vector=[&]() {
+            std::vector<int> v(dimension);
+            for(auto& x:v) x=static_cast<int>(rng()%5)-2;
+            return v;
+        };
+        std::vector<std::vector<int>> bv,av;
+        for(int j=0;j<1+trial%4;++j) bv.push_back(random_vector());
+        for(int j=0;j<1+trial%7;++j) {
+            std::vector<int> v(dimension,0);
+            for(const auto& b:bv) {
+                const int c=static_cast<int>(rng()%5)-2;
+                for(int i=0;i<dimension;++i) v[i]+=c*b[i];
+            }
+            av.push_back(rng()%6 ? v : random_vector());
+        }
+        const auto runs_of=[&](const std::vector<std::vector<int>>& vectors) {
+            std::vector<CompressedRun> runs;
+            for(const auto& v:vectors) {
+                const auto a=span_test::from_vectors(n,{v});
+                Stats stats; std::size_t count=0;
+                detail::enumerate(a,detail::index_automaton(a),n,limits,stats,count,
+                    [&](const CompressedRun& run){ runs.push_back(run); return true; });
+            }
+            return runs;
+        };
+        const auto in_span=[](std::vector<std::vector<int>> basis,const std::vector<int>& v) {
+            const auto before=span_test::rank(basis);
+            basis.push_back(v);
+            return span_test::rank(basis)==before;
+        };
+        const auto basis=runs_of(bv), targets=runs_of(av);
+        BOOST_REQUIRE_EQUAL(basis.size(),bv.size());
+        BOOST_REQUIRE_EQUAL(targets.size(),av.size());
+        bool all=true;
+        for(std::size_t j=0;j<av.size();++j) {
+            Stats stats;
+            const bool oracle=in_span(bv,av[j]);
+            BOOST_CHECK_EQUAL(detail::member(targets[j],basis,limits,stats),oracle);
+            all=all && oracle;
+        }
+        Stats stats;
+        const auto bad=detail::first_nonmember(targets,basis,limits,stats);
+        BOOST_CHECK_EQUAL(!bad.has_value(),all);
+        if(bad) BOOST_CHECK(!in_span(bv,av.at(*bad)));
+        ++(all ? inside : outside);
+
+        std::vector<std::vector<int>> greedy;
+        std::vector<CompressedRun> kept;
+        auto first=runs_of(bv), second=runs_of(av);
+        detail::extend_basis(kept,first,limits,stats);
+        detail::extend_basis(kept,second,limits,stats);
+        for(const auto* vectors : {&bv,&av})
+            for(const auto& v:*vectors) if(!in_span(greedy,v)) greedy.push_back(v);
+        const auto expected=runs_of(greedy);
+        BOOST_REQUIRE_EQUAL(kept.size(),expected.size());
+        for(std::size_t j=0;j<kept.size();++j)
+            BOOST_CHECK(!detail::first_nonmember({kept[j]},{expected[j]},limits,stats));
+    }
+    BOOST_CHECK(inside>20 && outside>20);
+}
+// 300 vectors need two batches. The only vector outside the span comes last, so
+// it must be found in the second one and be the witness. If enumeration hits its
+// limit, a vector already found outside still refutes; otherwise it is unknown.
+BOOST_AUTO_TEST_CASE(more_vectors_than_one_batch) {
+    std::vector<std::vector<int>> av;
+    for(int j=1;j<=300;++j) av.push_back({j,1,0,0});
+    const auto b=span_test::from_vectors(2,{{1,0,0,0},{0,1,0,0}});
+    Options o; o.qubits=2;
+    auto r=check_inclusion(span_test::from_vectors(2,av),b,o);
+    BOOST_CHECK(r.outcome==Outcome::Included);
+    BOOST_CHECK_EQUAL(r.stats.a_runs,300U);
+    o.limits.runs=299;
+    BOOST_CHECK(check_inclusion(span_test::from_vectors(2,av),b,o).outcome==Outcome::ResourceLimit);
+    o.limits=Limits{};
+    av.push_back({0,0,1,0});
+    r=check_inclusion(span_test::from_vectors(2,av),b,o);
+    BOOST_CHECK(r.outcome==Outcome::NotIncluded);
+    BOOST_REQUIRE(r.witness.has_value());
+    Stats stats;
+    const auto outside=span_test::from_vectors(2,{{0,0,1,0}});
+    std::size_t count=0;
+    detail::enumerate(outside,detail::index_automaton(outside),2,Limits{},stats,count,[&](const CompressedRun& run) {
+        BOOST_CHECK(detail::member(*r.witness,{run},Limits{},stats));
+        return true;
+    });
+    BOOST_CHECK_EQUAL(count,1U);
+    av.insert(av.begin(),{0,0,0,1});
+    o.limits.runs=100;
+    r=check_inclusion(span_test::from_vectors(2,av),b,o);
+    BOOST_CHECK(r.outcome==Outcome::NotIncluded);
+    BOOST_CHECK(r.witness.has_value());
+    const auto p=prune(span_test::from_vectors(2,av),Options{.qubits=2});
+    BOOST_CHECK(p.pruned);
+    BOOST_CHECK_EQUAL(p.before,302U);
+    BOOST_CHECK_EQUAL(p.after,4U);
 }

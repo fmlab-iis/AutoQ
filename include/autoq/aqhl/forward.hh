@@ -28,9 +28,17 @@
 //          I_q (x) ceil(Post), which equals Post v x(Post) because Post lies in
 //          |0>_q (x) H; R.Or links pre to it.
 // Partial correctness only; no ranking function is computed.
-// After every measure and every join, linearly dependent generators are removed
-// (exactly, see span/prune.hh) unless Config::prune is false. Gates keep
-// independence, so they are not pruned.
+// Two ways to run it, with the same verdict: image() only pushes the predicate
+// forward, prove_block() also builds the proof tree and keeps every predicate.
+// Inclusions that hold by construction (a predicate in the join of its two
+// measured components, a branch in the join of both branches, the loop body in
+// an invariant whose fixpoint check succeeded) are recorded but not recomputed.
+// What is checked: that every loop has reached its fixpoint, always with span
+// inclusion, and the final postcondition, see include_post().
+// Linearly dependent generators are removed exactly (see span/prune.hh) after
+// the measures and joins of resets and inside loops, where they would pile up,
+// unless Config::prune is false. This lists all generators, so for an if outside
+// every loop it is done only while building a proof tree, to keep it readable.
 // The prover works over concrete automata and over symbolic automata (amplitude
 // variables shared by name between pre and post, see span/symbolic.hh). With
 // symbolic automata nothing is pruned and while loops give UnsupportedInput.
@@ -38,6 +46,7 @@ namespace AUTOQ::AQHL {
 struct Config {
     AUTOQ::Span::Limits limits{};
     bool prune = true;
+    bool post_set_check = true;  // try set inclusion before span inclusion for the postcondition
 };
 
 template<class A = Aut>
@@ -60,9 +69,71 @@ public:
         return o;
     }
 
+    // The final check against the postcondition. If every state of a is a
+    // multiple of a state of b (set inclusion), then a is in the span of b, and
+    // no generator has to be listed. Otherwise only span inclusion can decide.
+    Obligation include_post(std::size_t from, std::size_t to) const {
+        if constexpr (!symbolic) {
+            if (config_.post_set_check) {
+                const auto start = std::chrono::steady_clock::now();
+                const bool inside = tree_.predicates.at(from) <<= tree_.predicates.at(to);
+                inclusion_time_ += std::chrono::steady_clock::now() - start;
+                if (inside) {
+                    Obligation o = by_construction(from, to);
+                    o.reason = "set inclusion";
+                    return o;
+                }
+            }
+        }
+        return include(from, to);
+    }
+
     // Accumulated time of all span inclusion checks so far: proof obligations
     // and the convergence checks of loop fixpoints. Pruning is not included.
     std::chrono::steady_clock::duration inclusion_time() const { return inclusion_time_; }
+
+    // Strongest postcondition without a proof tree. Loops whose fixpoint was not
+    // reached are appended to open; the result is then only a lower bound.
+    Aut image(const Block& block, Aut a, std::vector<Obligation>& open, bool in_loop = false) const {
+        for (const Stmt& s : block) {
+            switch (s.kind) {
+                case StmtKind::Gate:
+                    a.single_gate_execute(s.text, re_, perm_);
+                    break;
+                case StmtKind::Reset: {
+                    Aut zero_part = project(a, s.qubit, false);
+                    Aut one_part = project(a, s.qubit, true);
+                    one_part.X(s.qubit);
+                    a = tidy(zero_part || one_part);
+                    break;
+                }
+                case StmtKind::If: {
+                    const bool then_outcome = !s.negate;
+                    const auto branch = [&](bool outcome) {
+                        Aut part = a.measure(s.qubit, outcome);
+                        return in_loop ? tidy(std::move(part)) : part;
+                    };
+                    Aut t = image(s.then_block, branch(then_outcome), open, in_loop);
+                    Aut e = image(s.else_block, branch(!then_outcome), open, in_loop);
+                    a = t || e;
+                    if (in_loop) a = tidy(std::move(a));
+                    break;
+                }
+                case StmtKind::While: {
+                    const LoopResult lr = fixpoint(s, a);
+                    if (lr.status.outcome != AUTOQ::Span::Outcome::Included) {
+                        Obligation o;
+                        o.text = "fixpoint of " + s.display;
+                        o.result = lr.status;
+                        open.push_back(std::move(o));
+                    }
+                    a = project(lr.invariant, s.qubit, s.negate);
+                    break;
+                }
+            }
+        }
+        return a;
+    }
 
     Node prove_block(const Block& block, std::size_t pre) {
         if (block.empty()) return leaf("Ax.Sk", "skip", pre, pre);
@@ -120,37 +191,6 @@ private:
         return tidy(a.measure(qubit, outcome), note);
     }
 
-    // Strongest postcondition without building proof nodes (used by the fixpoint).
-    Aut image(const Block& block, Aut a) const {
-        for (const Stmt& s : block) {
-            switch (s.kind) {
-                case StmtKind::Gate:
-                    a.single_gate_execute(s.text, re_, perm_);
-                    break;
-                case StmtKind::Reset: {
-                    Aut zero_part = project(a, s.qubit, false);
-                    Aut one_part = project(a, s.qubit, true);
-                    one_part.X(s.qubit);
-                    a = tidy(zero_part || one_part);
-                    break;
-                }
-                case StmtKind::If: {
-                    const bool then_outcome = !s.negate;
-                    Aut t = image(s.then_block, project(a, s.qubit, then_outcome));
-                    Aut e = image(s.else_block, project(a, s.qubit, !then_outcome));
-                    a = tidy(t || e);
-                    break;
-                }
-                case StmtKind::While: {
-                    const LoopResult lr = fixpoint(s, a);
-                    a = project(lr.invariant, s.qubit, s.negate);
-                    break;
-                }
-            }
-        }
-        return a;
-    }
-
     LoopResult fixpoint(const Stmt& s, const Aut& entry) const {
         if constexpr (symbolic) {
             (void)s;
@@ -165,7 +205,9 @@ private:
             const bool continue_outcome = !s.negate;
             Aut r = entry;
             for (std::size_t k = 0;; ++k) {
-                Aut next = image(s.body, project(r, s.qubit, continue_outcome));
+                std::vector<Obligation> open;
+                Aut next = image(s.body, project(r, s.qubit, continue_outcome), open, true);
+                if (!open.empty()) return LoopResult{r, open.front().result, k};
                 AUTOQ::Span::Result res = check_inclusion(next, r, options);
                 if (res.outcome != AUTOQ::Span::Outcome::NotIncluded) return LoopResult{r, res, k};
                 r = tidy(r || next);
@@ -190,10 +232,18 @@ private:
         return tree_.add_fresh(joined, origin);
     }
 
-    Node weaken_post(Node body, std::size_t post) {
+    Obligation by_construction(std::size_t from, std::size_t to) const {
+        Obligation o;
+        o.text = tree_.names.at(from) + " ⊆span " + tree_.names.at(to);
+        o.result.outcome = AUTOQ::Span::Outcome::Included;
+        o.reason = "by construction";
+        return o;
+    }
+
+    Node weaken_post(Node body, std::size_t post, Obligation obligation) {
         const std::size_t pre = body.pre;
         std::vector<Obligation> obligations;
-        obligations.push_back(include(body.post, post));
+        obligations.push_back(std::move(obligation));
         return order(std::move(body), pre, post, std::move(obligations));
     }
 
@@ -232,7 +282,7 @@ private:
             "precondition of Ax.In-a: I_q ⊗ ⌈post⌉ = post ∨ x(post)");
         Node node = leaf("Ax.In-a", s.display, axiom_pre, post);
         std::vector<Obligation> obligations;
-        obligations.push_back(include(pre, axiom_pre));
+        obligations.push_back(by_construction(pre, axiom_pre));
         return order(std::move(node), pre, post, std::move(obligations));
     }
 
@@ -250,10 +300,12 @@ private:
         node.program = s.display;
         node.pre = w;
         node.post = q;
-        node.premises.push_back(weaken_post(std::move(n_then), q));
-        node.premises.push_back(weaken_post(std::move(n_else), q));
+        const Obligation then_in = by_construction(n_then.post, q);
+        const Obligation else_in = by_construction(n_else.post, q);
+        node.premises.push_back(weaken_post(std::move(n_then), q, then_in));
+        node.premises.push_back(weaken_post(std::move(n_else), q, else_in));
         std::vector<Obligation> obligations;
-        obligations.push_back(include(pre, w));
+        obligations.push_back(by_construction(pre, w));
         return order(std::move(node), pre, q, std::move(obligations));
     }
 
@@ -270,7 +322,15 @@ private:
             "exit branch: postcondition E = M_exit R of the loop");
         const std::size_t loop_pre = add_join(exit_pre, body_pre,
             "R.LP-a precondition L = E ∨ P; it contains the invariant " + tree_.names.at(inv) + " and may be larger");
-        Node body = weaken_post(prove_block(s.body, body_pre), loop_pre);
+        // The body stays in the invariant because the fixpoint was reached. If it
+        // was not, this premise is open for the same reason, not refuted.
+        Node body_proof = prove_block(s.body, body_pre);
+        Obligation stays = by_construction(body_proof.post, loop_pre);
+        if (fixed.status.outcome != AUTOQ::Span::Outcome::Included) {
+            stays.result = fixed.status;
+            stays.reason.clear();
+        }
+        Node body = weaken_post(std::move(body_proof), loop_pre, std::move(stays));
         Node loop;
         loop.rule = "R.LP-a";
         loop.program = s.display;
@@ -283,7 +343,7 @@ private:
         loop.obligations.push_back(std::move(fix));
         loop.premises.push_back(std::move(body));
         std::vector<Obligation> obligations;
-        obligations.push_back(include(pre, loop_pre));
+        obligations.push_back(by_construction(pre, loop_pre));
         return order(std::move(loop), pre, exit_pre, std::move(obligations));
     }
 };

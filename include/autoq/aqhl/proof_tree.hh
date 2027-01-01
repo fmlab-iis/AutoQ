@@ -20,6 +20,7 @@ using Aut = AUTOQ::ConcreteAutomata;
 struct Obligation {
     std::string text{};
     AUTOQ::Span::Result result{};
+    std::string reason{};  // why it holds, if span inclusion was not run for it
 };
 
 struct Node {
@@ -121,6 +122,7 @@ inline std::string label(const ProofTree<A>& t, const Node& n) {
     if (!n.note.empty()) o << "  (" << n.note << ")";
     for (const auto& ob : n.obligations)
         o << "  [" << ob.text << ": " << AUTOQ::Span::to_string(ob.result.outcome)
+          << (ob.reason.empty() ? std::string() : " " + ob.reason)
           << " " << mark(ob.result.outcome) << "]";
     return o.str();
 }

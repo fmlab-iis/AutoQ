@@ -176,3 +176,55 @@ BOOST_AUTO_TEST_CASE(timing_is_printed_for_every_verdict) {
     const auto r = run.aqhl(bench("rus", "pre.hsl"), bench("rus", "circuit.qasm"), bench("rus", "post.hsl"));
     BOOST_CHECK_MESSAGE(!contains(r.second, "Timing:") && !contains(r.second, "Memory:"), r.second);
 }
+
+// The postcondition is tried with set inclusion first, then with span inclusion.
+// The verdict must not depend on that, nor on building the proof tree or pruning.
+// The reason printed in the proof tree tells which check discharged it.
+BOOST_AUTO_TEST_CASE(options_do_not_change_the_verdict) {
+    Run run;
+    const auto write = [&run](const std::string& name, const std::string& text) {
+        const auto path = (run.directory / name).string();
+        std::ofstream(path) << text;
+        return path;
+    };
+    const std::string head = "OPENQASM 3;\ninclude \"stdgates.inc\";\nqubit[2] qb;\nbit[1] outcome;\n";
+    const auto zero = write("zero.hsl", "Extended Dirac\n{|00>}\n");
+    const auto basis = write("basis.hsl", "Extended Dirac\n{|00>, |01>, |10>, |11>}\n");
+    const auto partial = write("partial.hsl", "Extended Dirac\n{|00>, |01>, |10>}\n");
+    const auto plus = write("plus.hsl", "Extended Dirac\n{2|00> + 2|01> + 2|10> + 2|11>}\n");
+    const auto upper = write("upper.hsl", "Extended Dirac\n{|00>, |01>}\n");
+    const auto symbolic = write("symbolic.hsl", "Extended Dirac\n{a|00> + b|01>}\n");
+    const auto h = write("h.qasm", head + "h qb[0];\nh qb[1];\n");
+    // The if leaves qb[0] = 0 and both values of qb[1].
+    const auto branch = write("if.qasm", head + "h qb[0];\noutcome[0] = measure qb[0];\n"
+                              "if (outcome[0]) {\nx qb[0];\nx qb[1];\n}\n");
+    // The inner loop ends with qb[1] = 0, the outer one with qb[0] = 0.
+    const auto nested = write("nested.qasm", head +
+        "h qb[0];\noutcome[0] = measure qb[0];\nwhile (outcome[0]) {\nh qb[1];\noutcome[0] = measure qb[1];\n"
+        "while (outcome[0]) {\nh qb[1];\noutcome[0] = measure qb[1];\n}\nh qb[0];\noutcome[0] = measure qb[0];\n}\n");
+    const auto orthogonal = write("orthogonal.hsl", "Extended Dirac\n{|01>}\n");
+    const std::string rus = bench("rus", "circuit.qasm"), rus_post = bench("rus", "post.hsl");
+    struct Case { std::string pre, circuit, post; int code; std::string limits; bool by_set; };
+    const Case cases[] = {
+        {zero, h, plus, 0, "", true},       // equal up to a scalar
+        {zero, h, basis, 0, "", false},     // in the span but not in the set
+        {zero, h, partial, 2, "", false},
+        {zero, branch, upper, 0, "", true},
+        {zero, branch, zero, 2, "", false},
+        {zero, nested, zero, 0, "", true},
+        {zero, nested, orthogonal, 2, "", false},
+        {zero, nested, zero, 3, " --max-search-steps 1", true},
+        // Loops are not supported with symbolic amplitudes; this must not become INVALID.
+        {symbolic, rus, rus_post, 4, "", false},
+    };
+    for (const auto& c : cases) {
+        for (const std::string flags : {"", " --no-post-set-check", " --no-prune", " --no-post-set-check --no-prune"}) {
+            const auto plain = run.aqhl(c.pre, c.circuit, c.post, c.limits + flags);
+            const auto tree = run.aqhl(c.pre, c.circuit, c.post, c.limits + flags + " --proof-tree");
+            BOOST_CHECK_MESSAGE(plain.first == c.code, c.circuit + flags + "\n" + plain.second);
+            BOOST_CHECK_MESSAGE(tree.first == c.code, c.circuit + flags + "\n" + tree.second);
+            const bool set_used = contains(tree.second, "set inclusion");
+            BOOST_CHECK_MESSAGE(set_used == (c.by_set && !contains(flags, "set-check")), c.circuit + flags + "\n" + tree.second);
+        }
+    }
+}

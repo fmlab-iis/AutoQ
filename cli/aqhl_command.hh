@@ -32,6 +32,7 @@ struct AqhlCommand {
     std::string pre_path{}, circuit_path{}, post_path{};
     bool proof_tree = false;
     bool no_prune = false;
+    bool no_post_set_check = false;
     bool timing = false;
     std::size_t max_generators = 8;
     AUTOQ::Span::Limits limits{};
@@ -42,8 +43,9 @@ struct AqhlCommand {
         command->add_option("pre.hsl", pre_path, "the precondition file")->required()->type_name("");
         command->add_option("circuit.qasm", circuit_path, "the OpenQASM 2.0 or 3.0 circuit file")->required()->type_name("");
         command->add_option("post.hsl", post_path, "the postcondition file")->required()->type_name("");
-        command->add_flag("--proof-tree", proof_tree, "Print the proof tree and the generating set of every predicate.");
+        command->add_flag("--proof-tree", proof_tree, "Build and print the proof tree and the generating set of every predicate. Without it only the verdict is computed.");
         command->add_flag("--no-prune", no_prune, "Keep linearly dependent generators after measurements and joins.");
+        command->add_flag("--no-post-set-check", no_post_set_check, "Check the postcondition with span inclusion only. By default set inclusion, which implies it, is tried first. The verdict is the same.");
         command->add_flag("--timing", timing, "Print the peak memory and the other, execution, inclusion and total times in seconds, for every verdict.");
         command->add_option("--max-generators", max_generators, "Generators printed per predicate; 0 prints all (default 8)")->check(CLI::NonNegativeNumber);
         command->add_option("--max-runs", limits.runs, "Run limit applied separately to A and B; 0 disables")->check(CLI::NonNegativeNumber);
@@ -123,10 +125,20 @@ private:
         AUTOQ::AQHL::Config config;
         config.limits = limits;
         config.prune = !no_prune && !symbolic;
+        config.post_set_check = !no_post_set_check;
         AUTOQ::AQHL::Prover<A> prover(tree, re, perm, start_aut.qubitNum, config);
         const std::size_t entry = tree.add_fresh(start_aut, "precondition (from the pre file)");
         const auto proof_start = Clock::now();
-        AUTOQ::AQHL::Node core = prover.prove_block(program, entry);
+        AUTOQ::AQHL::Node core;
+        if (proof_tree) {
+            core = prover.prove_block(program, entry);
+        } else {
+            std::vector<AUTOQ::AQHL::Obligation> open;
+            const A result = prover.image(program, start_aut, open);
+            core = AUTOQ::AQHL::leaf("forward", "the program", entry,
+                                     tree.add(result, "sp", "strongest postcondition"));
+            core.obligations = std::move(open);
+        }
         const auto execution = Clock::now() - proof_start - prover.inclusion_time();
         const std::size_t post_index = tree.add(spec_aut, "Q", "postcondition (from the post file)");
 
@@ -137,7 +149,7 @@ private:
             mismatch.result.message = "The precondition and postcondition have different qubit counts";
             obligations.push_back(std::move(mismatch));
         } else {
-            obligations.push_back(prover.include(core.post, post_index));
+            obligations.push_back(prover.include_post(core.post, post_index));
         }
         tree.root = AUTOQ::AQHL::order(std::move(core), entry, post_index, std::move(obligations));
 
