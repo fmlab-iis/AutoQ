@@ -175,7 +175,9 @@ AUTOQ::Automata<Symbol> AUTOQ::Automata<Symbol>::operator||(const Automata<Symbo
     result.reduce();
     for (const auto &var : o.vars)
         result.vars.insert(var);
-    result.constraints += o.constraints;
+    // The constraints are a conjunction, so an identical copy adds nothing. Appending it
+    // would double the string in every round of a loop fixpoint.
+    if (result.constraints != o.constraints) result.constraints += o.constraints;
     if (stats_->opLog) std::cout << __FUNCTION__ << "：" << stateNum << " states " << count_transitions() << " transitions\n";
     return result;
 }

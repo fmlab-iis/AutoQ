@@ -34,7 +34,6 @@ struct AqhlCommand {
     bool no_prune = false;
     bool timing = false;
     std::size_t max_generators = 8;
-    std::size_t max_iterations = 64;
     AUTOQ::Span::Limits limits{};
     CLI::App* command = nullptr;
 
@@ -47,7 +46,6 @@ struct AqhlCommand {
         command->add_flag("--no-prune", no_prune, "Keep linearly dependent generators after measurements and joins.");
         command->add_flag("--timing", timing, "Print the peak memory and the other, execution, inclusion and total times in seconds, for every verdict.");
         command->add_option("--max-generators", max_generators, "Generators printed per predicate; 0 prints all (default 8)")->check(CLI::NonNegativeNumber);
-        command->add_option("--max-loop-iterations", max_iterations, "Fixpoint iterations per while loop (default 64)")->check(CLI::NonNegativeNumber);
         command->add_option("--max-runs", limits.runs, "Run limit applied separately to A and B; 0 disables")->check(CLI::NonNegativeNumber);
         command->add_option("--max-basis-runs", limits.basis, "Retained B generator limit; 0 disables")->check(CLI::NonNegativeNumber);
         command->add_option("--max-tuple-states", limits.tuples, "Cumulative tuple visits/frontier limit; 0 disables")->check(CLI::NonNegativeNumber);
@@ -124,7 +122,6 @@ private:
         AUTOQ::AQHL::ProofTree<A> tree;
         AUTOQ::AQHL::Config config;
         config.limits = limits;
-        config.max_iterations = max_iterations;
         config.prune = !no_prune && !symbolic;
         AUTOQ::AQHL::Prover<A> prover(tree, re, perm, start_aut.qubitNum, config);
         const std::size_t entry = tree.add_fresh(start_aut, "precondition (from the pre file)");

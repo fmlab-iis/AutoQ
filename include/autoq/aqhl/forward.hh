@@ -19,10 +19,11 @@
 // the subspaces they span; measure() projects (without normalizing, which is
 // irrelevant for spans) and operator|| is the join. No meet is ever needed:
 //   if:    {pre} -R.Or-> {M_t pre v M_e pre}; R.IF-a over the branches.
-//   while: R is the least subspace with pre in R and S(M_c R) in R (ascending
-//          chain, so the iteration terminates). With P = M_c R, E = M_e R and
-//          L = E v P, the premise {P} S {L} holds because S(P) in R in L, and
-//          R.LP-a gives {L} while {E}; R.Or links pre to L.
+//   while: R is the least subspace with pre in R and S(M_c R) in R. Every round
+//          that does not stop adds at least one dimension, so the iteration
+//          takes at most 2^n rounds for n qubits. With P = M_c R, E = M_e R
+//          and L = E v P, the premise {P} S {L} holds because S(P) in R in L,
+//          and R.LP-a gives {L} while {E}; R.Or links pre to L.
 //   reset: Post = (measure 0 A) v x(measure 1 A). Ax.In-a has the precondition
 //          I_q (x) ceil(Post), which equals Post v x(Post) because Post lies in
 //          |0>_q (x) H; R.Or links pre to it.
@@ -36,7 +37,6 @@
 namespace AUTOQ::AQHL {
 struct Config {
     AUTOQ::Span::Limits limits{};
-    std::size_t max_iterations = 64;
     bool prune = true;
 };
 
@@ -164,16 +164,12 @@ private:
             options.limits = config_.limits;
             const bool continue_outcome = !s.negate;
             Aut r = entry;
-            for (std::size_t k = 0; k < config_.max_iterations; ++k) {
+            for (std::size_t k = 0;; ++k) {
                 Aut next = image(s.body, project(r, s.qubit, continue_outcome));
                 AUTOQ::Span::Result res = check_inclusion(next, r, options);
                 if (res.outcome != AUTOQ::Span::Outcome::NotIncluded) return LoopResult{r, res, k};
                 r = tidy(r || next);
             }
-            AUTOQ::Span::Result limit;
-            limit.outcome = AUTOQ::Span::Outcome::ResourceLimit;
-            limit.message = "loop fixpoint iteration limit reached";
-            return LoopResult{r, limit, config_.max_iterations};
         }
     }
 

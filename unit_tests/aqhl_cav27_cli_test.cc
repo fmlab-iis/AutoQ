@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 #include <sys/wait.h>
 #include <unistd.h>
 #ifndef AUTOQ_CLI_PATH
@@ -102,6 +103,51 @@ BOOST_AUTO_TEST_CASE(hhl_is_valid) {
     expect_valid("hhl", "pre.hsl", "circuit.qasm", "post.hsl", "Result: VALID (75 gates)");
 }
 
+// The loop applies eight cx gates, which permute the basis states of qb[0..6] with
+// an orbit of length 93 from |1000000>, and then h to the guard. The invariant
+// needs 93 growth steps. The postcondition without the last of the 93 reachable
+// states is violated, so stopping early would miss the error.
+BOOST_AUTO_TEST_CASE(long_loop_reaches_its_fixpoint) {
+    const std::pair<std::size_t, std::size_t> gates[] = {{1, 2}, {2, 3}, {6, 4}, {4, 0}, {0, 1}, {5, 6}, {3, 5}, {5, 4}};
+    std::string body;
+    for (const auto& [c, t] : gates)
+        body += "cx qb[" + std::to_string(c) + "], qb[" + std::to_string(t) + "];\n";
+    const std::string first = "1000000";
+    std::vector<std::string> reachable;
+    std::string bits = first;
+    do {
+        reachable.push_back(bits);
+        for (const auto& [c, t] : gates)
+            if (bits[c] == '1') bits[t] = bits[t] == '1' ? '0' : '1';
+    } while (bits != first);
+    BOOST_REQUIRE_EQUAL(reachable.size(), 93U);
+
+    Run run;
+    const auto write = [&run](const std::string& name, const std::string& text) {
+        const auto path = (run.directory / name).string();
+        std::ofstream(path) << text;
+        return path;
+    };
+    const auto set_of = [](const std::vector<std::string>& registers) {
+        std::string text;
+        for (const auto& r : registers) text += (text.empty() ? "|" : ", |") + r + "0>";
+        return "Extended Dirac\n{" + text + "}\n";
+    };
+    const auto pre = write("pre.hsl", "Extended Dirac\n{|" + first + "1>}\n");
+    const auto circuit = write("circuit.qasm",
+        "OPENQASM 3;\ninclude \"stdgates.inc\";\nqubit[8] qb;\nbit[1] outcome;\n"
+        "outcome[0] = measure qb[7];\nwhile (outcome[0]) {\n" + body +
+        "h qb[7];\noutcome[0] = measure qb[7];\n}\n");
+    const auto good = write("good.hsl", set_of(reachable));
+    reachable.pop_back();
+    const auto bad = write("bad.hsl", set_of(reachable));
+    const auto valid = run.aqhl(pre, circuit, good, " --proof-tree");
+    BOOST_CHECK_MESSAGE(valid.first == 0, valid.second);
+    BOOST_CHECK_MESSAGE(contains(valid.second, "(93 growth steps)"), valid.second);
+    const auto invalid = run.aqhl(pre, circuit, bad);
+    BOOST_CHECK_MESSAGE(invalid.first == 2, invalid.second);
+}
+
 // --timing prints the peak memory and the times for every verdict; other + execution + inclusion = total.
 // Without the flag both lines are absent.
 BOOST_AUTO_TEST_CASE(timing_is_printed_for_every_verdict) {
@@ -111,7 +157,7 @@ BOOST_AUTO_TEST_CASE(timing_is_printed_for_every_verdict) {
         {"rus", "buggy.qasm", "", "Result: INVALID", 2},
         {"teleport", "circuit.qasm", "", "Result: VALID", 0},
         {"teleport", "buggy.qasm", "", "Result: INVALID", 2},
-        {"rus", "circuit.qasm", " --max-loop-iterations 1", "Result: INCONCLUSIVE", 3},
+        {"rus", "circuit.qasm", " --max-search-steps 1", "Result: INCONCLUSIVE", 3},
     };
     const std::regex line("Memory: [1-9][0-9]*MB\\nTiming: other ([0-9]+)\\.([0-9]{6})s, execution ([0-9]+)\\.([0-9]{6})s, "
                           "inclusion ([0-9]+)\\.([0-9]{6})s, total ([0-9]+)\\.([0-9]{6})s\nResult: ");
