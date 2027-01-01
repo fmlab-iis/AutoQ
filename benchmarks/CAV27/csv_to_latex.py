@@ -8,8 +8,8 @@ rows = list(csv.reader(open(path)))
 esc = lambda s: s.replace("_", r"\_").replace(">", "$>$").replace("✓", r"\ding{51}").replace("✗", r"\ding{55}")
 print(r"\begin{table}[t]\centering\small")
 print(r"\caption{" + caption + "}\\label{" + label + "}")
-print(r"\begin{tabular}{lrrcrr}\toprule")
-print(r"Program & $q$ & $G$ & Result & Time & Memory \\ \midrule")
+print(r"\begin{tabular}{lrrcrrrrr}\toprule")
+print(r"Program & $q$ & $G$ & Result & Other & Execution & Inclusion & Total & Memory \\ \midrule")
 prev = None
 for r in rows[1:]:
     is_grover = r[0].startswith("grover_")

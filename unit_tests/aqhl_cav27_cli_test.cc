@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <regex>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -36,12 +37,13 @@ struct Run {
         directory = p;
     }
     ~Run() { std::error_code e; std::filesystem::remove_all(directory, e); }
-    std::pair<int, std::string> aqhl(const std::string& pre, const std::string& circuit, const std::string& post) const {
+    std::pair<int, std::string> aqhl(const std::string& pre, const std::string& circuit, const std::string& post,
+                                     const std::string& flags = "") const {
         const char* override_path = std::getenv("AUTOQ_TEST_CLI");
         const std::string cli = override_path ? override_path : AUTOQ_CLI_PATH;
         const auto output = (directory / "output.txt").string();
         const auto cmd = quote(cli) + " aqhl " + quote(pre) + " " + quote(circuit) + " " + quote(post) +
-                         " >" + quote(output) + " 2>&1";
+                         flags + " >" + quote(output) + " 2>&1";
         const int status = std::system(cmd.c_str());
         std::ifstream f(output);
         const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>{});
@@ -98,4 +100,33 @@ BOOST_AUTO_TEST_CASE(hhl_pre_zero_is_valid) {
 
 BOOST_AUTO_TEST_CASE(hhl_is_valid) {
     expect_valid("hhl", "pre.hsl", "circuit.qasm", "post.hsl", "Result: VALID (75 gates)");
+}
+
+// --timing prints one line for every verdict; other + execution + inclusion = total.
+// Without the flag the line is absent.
+BOOST_AUTO_TEST_CASE(timing_is_printed_for_every_verdict) {
+    struct Case { std::string dir, circuit, flags, result; int code; };
+    const Case cases[] = {
+        {"rus", "circuit.qasm", "", "Result: VALID", 0},
+        {"rus", "buggy.qasm", "", "Result: INVALID", 2},
+        {"teleport", "circuit.qasm", "", "Result: VALID", 0},
+        {"teleport", "buggy.qasm", "", "Result: INVALID", 2},
+        {"rus", "circuit.qasm", " --max-loop-iterations 1", "Result: INCONCLUSIVE", 3},
+    };
+    const std::regex line("Timing: other ([0-9]+)\\.([0-9]{6})s, execution ([0-9]+)\\.([0-9]{6})s, "
+                          "inclusion ([0-9]+)\\.([0-9]{6})s, total ([0-9]+)\\.([0-9]{6})s\nResult: ");
+    for (const auto& c : cases) {
+        Run run;
+        const auto r = run.aqhl(bench(c.dir, "pre.hsl"), bench(c.dir, c.circuit), bench(c.dir, "post.hsl"), c.flags + " --timing");
+        BOOST_CHECK_MESSAGE(r.first == c.code, r.second);
+        BOOST_CHECK_MESSAGE(contains(r.second, c.result), r.second);
+        std::smatch m;
+        BOOST_REQUIRE_MESSAGE(std::regex_search(r.second, m, line), r.second);
+        const auto us = [&m](std::size_t k) { return std::stoll(m[k].str()) * 1000000 + std::stoll(m[k + 1].str()); };
+        BOOST_CHECK_EQUAL(us(1) + us(3) + us(5), us(7));
+        BOOST_CHECK_MESSAGE(us(3) > 0 && us(5) > 0, r.second);
+    }
+    Run run;
+    const auto r = run.aqhl(bench("rus", "pre.hsl"), bench("rus", "circuit.qasm"), bench("rus", "post.hsl"));
+    BOOST_CHECK_MESSAGE(!contains(r.second, "Timing:"), r.second);
 }

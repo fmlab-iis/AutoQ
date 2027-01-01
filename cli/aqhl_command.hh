@@ -1,7 +1,10 @@
 #ifndef AUTOQ_CLI_AQHL_COMMAND_HH
 #define AUTOQ_CLI_AQHL_COMMAND_HH
+#include <chrono>
+#include <iomanip>
 #include <iostream>
 #include <numeric>
+#include <sstream>
 #include <string>
 #include <variant>
 #include <vector>
@@ -28,6 +31,7 @@ struct AqhlCommand {
     std::string pre_path{}, circuit_path{}, post_path{};
     bool proof_tree = false;
     bool no_prune = false;
+    bool timing = false;
     std::size_t max_generators = 8;
     std::size_t max_iterations = 64;
     AUTOQ::Span::Limits limits{};
@@ -40,6 +44,7 @@ struct AqhlCommand {
         command->add_option("post.hsl", post_path, "the postcondition file")->required()->type_name("");
         command->add_flag("--proof-tree", proof_tree, "Print the proof tree and the generating set of every predicate.");
         command->add_flag("--no-prune", no_prune, "Keep linearly dependent generators after measurements and joins.");
+        command->add_flag("--timing", timing, "Print the other, execution, inclusion and total times in seconds, for every verdict.");
         command->add_option("--max-generators", max_generators, "Generators printed per predicate; 0 prints all (default 8)")->check(CLI::NonNegativeNumber);
         command->add_option("--max-loop-iterations", max_iterations, "Fixpoint iterations per while loop (default 64)")->check(CLI::NonNegativeNumber);
         command->add_option("--max-runs", limits.runs, "Run limit applied separately to A and B; 0 disables")->check(CLI::NonNegativeNumber);
@@ -54,6 +59,7 @@ struct AqhlCommand {
     bool parsed() const { return command->parsed(); }
 
     int run() const {
+        const auto start = Clock::now();
         const auto pre_variant = ReadAutomaton(pre_path);
         const auto post_variant = ReadAutomaton(post_path);
         const auto supported = [](const auto& v) {
@@ -64,14 +70,35 @@ struct AqhlCommand {
             THROW_AUTOQ_ERROR("aqhl supports only concrete or symbolic pre/post automata.");
         if (std::holds_alternative<AUTOQ::ConcreteAutomata>(pre_variant) &&
             std::holds_alternative<AUTOQ::ConcreteAutomata>(post_variant))
-            return run_with<AUTOQ::Symbol::Concrete>();
+            return run_with<AUTOQ::Symbol::Concrete>(start);
         // Free variables on either side: read both as symbolic so shared names match.
-        return run_with<AUTOQ::Symbol::Symbolic>();
+        return run_with<AUTOQ::Symbol::Symbolic>(start);
     }
 
 private:
+    using Clock = std::chrono::steady_clock;
+
+    // execution: forward proof construction without the inclusion checks in it.
+    // inclusion: all span inclusion checks, including those inside the proof.
+    // other:     everything else up to the verdict (mostly reading the inputs).
+    // Whole microseconds are used so that the three parts add up to total exactly.
+    static void print_timing(Clock::duration total, Clock::duration execution, Clock::duration inclusion) {
+        const auto us = [](Clock::duration d) {
+            return std::chrono::duration_cast<std::chrono::microseconds>(d).count();
+        };
+        const auto text = [](long long t) {
+            std::ostringstream out;
+            out << t / 1000000 << '.' << std::setw(6) << std::setfill('0') << t % 1000000 << 's';
+            return out.str();
+        };
+        std::cout << "Timing: other " << text(us(total) - us(execution) - us(inclusion))
+                  << ", execution " << text(us(execution))
+                  << ", inclusion " << text(us(inclusion))
+                  << ", total " << text(us(total)) << std::endl;
+    }
+
     template<class Sym>
-    int run_with() const {
+    int run_with(const Clock::time_point start) const {
         using A = AUTOQ::Automata<Sym>;
         constexpr bool symbolic = std::is_same_v<Sym, AUTOQ::Symbol::Symbolic>;
         // aqhl computes loop invariants as fixpoints, so the while-line scan stays
@@ -99,7 +126,9 @@ private:
         config.prune = !no_prune && !symbolic;
         AUTOQ::AQHL::Prover<A> prover(tree, re, perm, start_aut.qubitNum, config);
         const std::size_t entry = tree.add_fresh(start_aut, "precondition (from the pre file)");
+        const auto proof_start = Clock::now();
         AUTOQ::AQHL::Node core = prover.prove_block(program, entry);
+        const auto execution = Clock::now() - proof_start - prover.inclusion_time();
         const std::size_t post_index = tree.add(spec_aut, "Q", "postcondition (from the post file)");
 
         std::vector<AUTOQ::AQHL::Obligation> obligations;
@@ -114,10 +143,12 @@ private:
         tree.root = AUTOQ::AQHL::order(std::move(core), entry, post_index, std::move(obligations));
 
         const auto final_verdict = AUTOQ::AQHL::verdict(tree);
+        const auto total = Clock::now() - start;
         if (proof_tree) AUTOQ::AQHL::print(std::cout, tree, max_generators);
         else AUTOQ::AQHL::print_failures(std::cout, tree.root);
         if constexpr (symbolic)
             std::cout << "SMT calls: " << AUTOQ::Span::Sym::smt_calls() << std::endl;
+        if (timing) print_timing(total, execution, prover.inclusion_time());
         std::cout << "Result: " << AUTOQ::AQHL::verdict_name(final_verdict)
                   << " (" << AUTOQ::AQHL::count_gates(program) << " gates)" << std::endl;
         return AUTOQ::AQHL::exit_code(final_verdict);

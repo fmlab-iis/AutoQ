@@ -1,7 +1,7 @@
 #!/bin/bash
 # =============================================================================
 # CAV27 benchmarks: EXECUTION only.
-# Runs `autoq aqhl` on every case and records raw measurements.
+# Runs `autoq aqhl --timing` on every case and records raw measurements.
 #   benchmarks/CAV27/results.tsv           label  qubits  status  rc  seconds  maxrss_kb
 #   benchmarks/CAV27/logs/<label>.log      the complete output of each run
 # Build the table afterwards with:  bash CAV27_table.sh [--latex]
@@ -27,6 +27,10 @@ if [ ! -f "$AUTOQ_BIN" ]; then
     make -C "$REPO_ROOT" release || { echo "[!] Build failed."; exit 1; }
     [ -f "$AUTOQ_BIN" ] || { echo "[!] Binary still not found at $AUTOQ_BIN"; exit 1; }
 fi
+if ! "$AUTOQ_BIN" aqhl --help 2>/dev/null | grep -q -- "--timing"; then
+    echo "[!] $AUTOQ_BIN has no \`aqhl --timing\`. Rebuild it: make -C $REPO_ROOT release"
+    exit 1
+fi
 echo "[✓] $AUTOQ_BIN"
 
 count_qubits() {
@@ -43,7 +47,7 @@ run_case() {
     local qubits kind rc t kb
     qubits=$(count_qubits "$circuit")
     read -r kind rc t kb < <(python3 "${SCRIPT_DIR}/measure.py" \
-        "$TIMEOUT" "$MEM_GB" "logs/${label}.log" "$AUTOQ_BIN" aqhl "$pre" "$circuit" "$post")
+        "$TIMEOUT" "$MEM_GB" "logs/${label}.log" "$AUTOQ_BIN" aqhl "$pre" "$circuit" "$post" --timing)
     printf "%s\t%s\t%s\t%s\t%s\t%s\n" "$label" "$qubits" "$kind" "$rc" "$t" "$kb" >> results.tsv
     echo "Processed: ${label} (${kind}, ${t}s)"
 }

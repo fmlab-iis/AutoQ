@@ -1,6 +1,7 @@
 #ifndef AUTOQ_AQHL_FORWARD_HH
 #define AUTOQ_AQHL_FORWARD_HH
 
+#include <chrono>
 #include <cstddef>
 #include <string>
 #include <type_traits>
@@ -55,12 +56,13 @@ public:
         options.limits = config_.limits;
         Obligation o;
         o.text = tree_.names.at(from) + " ⊆span " + tree_.names.at(to);
-        if constexpr (symbolic)
-            o.result = AUTOQ::Span::Sym::check_inclusion(tree_.predicates.at(from), tree_.predicates.at(to), options);
-        else
-            o.result = AUTOQ::Span::check_inclusion(tree_.predicates.at(from), tree_.predicates.at(to), options);
+        o.result = check_inclusion(tree_.predicates.at(from), tree_.predicates.at(to), options);
         return o;
     }
+
+    // Accumulated time of all span inclusion checks so far: proof obligations
+    // and the convergence checks of loop fixpoints. Pruning is not included.
+    std::chrono::steady_clock::duration inclusion_time() const { return inclusion_time_; }
 
     Node prove_block(const Block& block, std::size_t pre) {
         if (block.empty()) return leaf("Ax.Sk", "skip", pre, pre);
@@ -84,6 +86,17 @@ private:
     const std::vector<int>& perm_;
     int qubits_;
     Config config_;
+    mutable std::chrono::steady_clock::duration inclusion_time_{};
+
+    // The only entry to the span inclusion procedures, so that all of them are timed.
+    AUTOQ::Span::Result check_inclusion(const Aut& a, const Aut& b, const AUTOQ::Span::Options& options) const {
+        const auto start = std::chrono::steady_clock::now();
+        AUTOQ::Span::Result result;
+        if constexpr (symbolic) result = AUTOQ::Span::Sym::check_inclusion(a, b, options);
+        else result = AUTOQ::Span::check_inclusion(a, b, options);
+        inclusion_time_ += std::chrono::steady_clock::now() - start;
+        return result;
+    }
 
     // Removes linearly dependent generators; appends a note when it did.
     // Symbolic automata are never pruned.
@@ -153,7 +166,7 @@ private:
             Aut r = entry;
             for (std::size_t k = 0; k < config_.max_iterations; ++k) {
                 Aut next = image(s.body, project(r, s.qubit, continue_outcome));
-                AUTOQ::Span::Result res = AUTOQ::Span::check_inclusion(next, r, options);
+                AUTOQ::Span::Result res = check_inclusion(next, r, options);
                 if (res.outcome != AUTOQ::Span::Outcome::NotIncluded) return LoopResult{r, res, k};
                 r = tidy(r || next);
             }
