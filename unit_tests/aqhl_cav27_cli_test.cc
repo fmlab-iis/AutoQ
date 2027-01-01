@@ -102,8 +102,8 @@ BOOST_AUTO_TEST_CASE(hhl_is_valid) {
     expect_valid("hhl", "pre.hsl", "circuit.qasm", "post.hsl", "Result: VALID (75 gates)");
 }
 
-// --timing prints one line for every verdict; other + execution + inclusion = total.
-// Without the flag the line is absent.
+// --timing prints the peak memory and the times for every verdict; other + execution + inclusion = total.
+// Without the flag both lines are absent.
 BOOST_AUTO_TEST_CASE(timing_is_printed_for_every_verdict) {
     struct Case { std::string dir, circuit, flags, result; int code; };
     const Case cases[] = {
@@ -113,7 +113,7 @@ BOOST_AUTO_TEST_CASE(timing_is_printed_for_every_verdict) {
         {"teleport", "buggy.qasm", "", "Result: INVALID", 2},
         {"rus", "circuit.qasm", " --max-loop-iterations 1", "Result: INCONCLUSIVE", 3},
     };
-    const std::regex line("Timing: other ([0-9]+)\\.([0-9]{6})s, execution ([0-9]+)\\.([0-9]{6})s, "
+    const std::regex line("Memory: [1-9][0-9]*MB\\nTiming: other ([0-9]+)\\.([0-9]{6})s, execution ([0-9]+)\\.([0-9]{6})s, "
                           "inclusion ([0-9]+)\\.([0-9]{6})s, total ([0-9]+)\\.([0-9]{6})s\nResult: ");
     for (const auto& c : cases) {
         Run run;
@@ -128,5 +128,5 @@ BOOST_AUTO_TEST_CASE(timing_is_printed_for_every_verdict) {
     }
     Run run;
     const auto r = run.aqhl(bench("rus", "pre.hsl"), bench("rus", "circuit.qasm"), bench("rus", "post.hsl"));
-    BOOST_CHECK_MESSAGE(!contains(r.second, "Timing:"), r.second);
+    BOOST_CHECK_MESSAGE(!contains(r.second, "Timing:") && !contains(r.second, "Memory:"), r.second);
 }

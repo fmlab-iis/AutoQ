@@ -19,6 +19,7 @@
 #include "autoq/span/symbolic.hh"
 #include "autoq/util/qasm_n_tuple.hh"
 #include "autoq/util/qasm_regex.hh"
+#include "autoq/util/util.hh"
 
 // aqhl: forward check of {pre} program {post} using span inclusion.
 // Supports gates, reset, if / if-else and while (invariants are computed as
@@ -44,7 +45,7 @@ struct AqhlCommand {
         command->add_option("post.hsl", post_path, "the postcondition file")->required()->type_name("");
         command->add_flag("--proof-tree", proof_tree, "Print the proof tree and the generating set of every predicate.");
         command->add_flag("--no-prune", no_prune, "Keep linearly dependent generators after measurements and joins.");
-        command->add_flag("--timing", timing, "Print the other, execution, inclusion and total times in seconds, for every verdict.");
+        command->add_flag("--timing", timing, "Print the peak memory and the other, execution, inclusion and total times in seconds, for every verdict.");
         command->add_option("--max-generators", max_generators, "Generators printed per predicate; 0 prints all (default 8)")->check(CLI::NonNegativeNumber);
         command->add_option("--max-loop-iterations", max_iterations, "Fixpoint iterations per while loop (default 64)")->check(CLI::NonNegativeNumber);
         command->add_option("--max-runs", limits.runs, "Run limit applied separately to A and B; 0 disables")->check(CLI::NonNegativeNumber);
@@ -91,6 +92,7 @@ private:
             out << t / 1000000 << '.' << std::setw(6) << std::setfill('0') << t % 1000000 << 's';
             return out.str();
         };
+        std::cout << "Memory: " << AUTOQ::Util::getPeakRSS() / (1024 * 1024) << "MB" << std::endl;
         std::cout << "Timing: other " << text(us(total) - us(execution) - us(inclusion))
                   << ", execution " << text(us(execution))
                   << ", inclusion " << text(us(inclusion))

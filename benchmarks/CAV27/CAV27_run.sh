@@ -5,12 +5,11 @@
 #   benchmarks/CAV27/logs/<label>.log      the complete output of each run
 # The aligned table is printed at the end.
 #
-# Times:  from the "Timing:" line of each log: other + execution + inclusion = total.
-#         Without that line (errors, OOM) total is the wall time.
+# Times and peak memory are printed by autoq; other + execution + inclusion = total.
 # Result: ✓ proved, ✗ violated, TO timeout, OOM out of memory.
 #
 # Usage:  bash CAV27_run.sh
-# Env:    TIMEOUT=900 (seconds per run)   MEM_GB=0 (address-space limit, 0 = none)
+# Env:    TIMEOUT=900 (seconds per run)   MEM_GB=0 (address-space limit in whole GB, 0 = none)
 #         CAV27_CASES="coin_flip hhl teleport rus"  (programs before grover)
 #         AUTOQ_BIN=path/to/autoq
 # =============================================================================
@@ -32,8 +31,8 @@ if [ ! -f "$AUTOQ_BIN" ]; then
     make -C "$REPO_ROOT" release || { echo "[!] Build failed."; exit 1; }
     [ -f "$AUTOQ_BIN" ] || { echo "[!] Binary still not found at $AUTOQ_BIN"; exit 1; }
 fi
-if ! "$AUTOQ_BIN" aqhl --help 2>/dev/null | grep -q -- "--timing"; then
-    echo "[!] $AUTOQ_BIN has no \`aqhl --timing\`. Rebuild it: make -C $REPO_ROOT release"
+if ! "$AUTOQ_BIN" aqhl --help 2>/dev/null | grep -q -- "peak memory"; then
+    echo "[!] $AUTOQ_BIN is too old: \`aqhl --timing\` does not print the peak memory. Rebuild it: make -C $REPO_ROOT release"
     exit 1
 fi
 echo "[✓] $AUTOQ_BIN"
@@ -57,22 +56,27 @@ fmt_time() {   # seconds -> 0.7ms / 116ms / 1.2s / 1m12s
 # run_case LABEL PRE CIRCUIT POST
 run_case() {
     local label="$1" pre="$2" circuit="$3" post="$4"
-    local qubits kind rc t kb verdict timing expected gates result other execution inclusion total memory
+    local log="logs/${1}.log" qubits rc verdict timing expected gates result other execution inclusion total memory
     qubits=$(count_qubits "$circuit")
-    read -r kind rc t kb < <(python3 "${SCRIPT_DIR}/measure.py" \
-        "$TIMEOUT" "$MEM_GB" "logs/${label}.log" "$AUTOQ_BIN" aqhl "$pre" "$circuit" "$post" --timing)
-    verdict=$(grep -oE 'Result: [A-Z]+ \([0-9]+ gates\)' "logs/${label}.log" 2>/dev/null | tail -n 1)
-    other="-"; execution="-"; inclusion="-"; total=$(fmt_time "$t")
-    timing=$(grep -E '^Timing: ' "logs/${label}.log" 2>/dev/null | tail -n 1)
+    # --foreground: Ctrl-C also reaches autoq. rc 124 = timeout, 137 = killed (out of memory).
+    (
+        [ "$MEM_GB" != "0" ] && ulimit -v $((MEM_GB * 1024 * 1024))
+        exec timeout --foreground "$TIMEOUT" "$AUTOQ_BIN" aqhl "$pre" "$circuit" "$post" --timing
+    ) > "$log" 2>&1
+    rc=$?
+    verdict=$(grep -oE 'Result: [A-Z]+ \([0-9]+ gates\)' "$log" 2>/dev/null | tail -n 1)
+    other="-"; execution="-"; inclusion="-"; total="-"; gates="-"
+    timing=$(grep -E '^Timing: ' "$log" 2>/dev/null | tail -n 1)
     if [[ "$timing" =~ other\ ([0-9.]+)s,\ execution\ ([0-9.]+)s,\ inclusion\ ([0-9.]+)s,\ total\ ([0-9.]+)s ]]; then
         other=$(fmt_time "${BASH_REMATCH[1]}"); execution=$(fmt_time "${BASH_REMATCH[2]}")
         inclusion=$(fmt_time "${BASH_REMATCH[3]}"); total=$(fmt_time "${BASH_REMATCH[4]}")
     fi
+    memory=$(sed -n 's/^Memory: //p' "$log" | tail -n 1); memory="${memory:--}"
     expected="VALID"; [[ "$label" == *_bug ]] && expected="INVALID"
-    if [ "$kind" = "TO" ]; then
-        gates="-"; result="TO"; total=">${TIMEOUT}s"; memory="-"
-    elif [ "$kind" = "OOM" ]; then
-        gates="-"; result="OOM"; memory="-"
+    if [ "$rc" -eq 124 ]; then
+        result="TO"; total=">${TIMEOUT}s"
+    elif [ "$rc" -eq 137 ] || grep -qE "bad_alloc|Cannot allocate|out of memory" "$log"; then
+        result="OOM"
     elif [ -n "$verdict" ]; then
         gates=$(echo "$verdict" | sed -E 's/.*\(([0-9]+) gates\)/\1/')
         verdict=$(echo "$verdict" | sed -E 's/Result: ([A-Z]+).*/\1/')
@@ -82,10 +86,9 @@ run_case() {
             *) result=$(echo "$verdict" | tr 'A-Z' 'a-z') ;;
         esac
         [ "$verdict" != "$expected" ] && echo "[!] ${label}: expected ${expected}, got ${verdict}" >&2
-        memory="$((kb / 1024))MB"
     else
-        gates="-"; result="error"; memory="$((kb / 1024))MB"
-        echo "[!] ${label}: $(head -n 1 "logs/${label}.log" 2>/dev/null)" >&2
+        result="error"
+        echo "[!] ${label}: $(head -n 1 "$log" 2>/dev/null)" >&2
     fi
     echo "${label},${qubits},${gates},${result},${other},${execution},${inclusion},${total},${memory}" >> "$OUT"
     echo "Processed: ${label} (${result}, ${total})"
