@@ -3,6 +3,7 @@
 #include <chrono>
 #include <iomanip>
 #include <iostream>
+#include <new>
 #include <numeric>
 #include <sstream>
 #include <string>
@@ -60,6 +61,18 @@ struct AqhlCommand {
     bool parsed() const { return command->parsed(); }
 
     int run() const {
+        try {
+            return run_checked();
+        } catch (const std::bad_alloc&) {
+            std::cout << "Result: OOM (out of memory)" << std::endl;
+            return AUTOQ::AQHL::exit_code(AUTOQ::AQHL::Verdict::Inconclusive);
+        }
+    }
+
+private:
+    using Clock = std::chrono::steady_clock;
+
+    int run_checked() const {
         const auto start = Clock::now();
         const auto pre_variant = ReadAutomaton(pre_path);
         const auto post_variant = ReadAutomaton(post_path);
@@ -75,9 +88,6 @@ struct AqhlCommand {
         // Free variables on either side: read both as symbolic so shared names match.
         return run_with<AUTOQ::Symbol::Symbolic>(start);
     }
-
-private:
-    using Clock = std::chrono::steady_clock;
 
     // execution: forward proof construction without the inclusion checks in it.
     // inclusion: all span inclusion checks, including those inside the proof.

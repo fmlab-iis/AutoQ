@@ -65,19 +65,16 @@ inline PruneResult prune(const Aut& a, const Options& options) {
     }
     try {
         const auto index = detail::index_automaton(a);
-        std::vector<CompressedRun> kept, batch;
+        std::vector<CompressedRun> runs;
         Stats stats;
         std::size_t run_count = 0;
-        std::size_t total = 0;
         detail::enumerate(a, index, options.qubits, options.limits, stats, run_count,
             [&](const CompressedRun& run) {
-                ++total;
-                batch.push_back(run);
-                if (batch.size() >= detail::batch_size(kept.size()))
-                    detail::extend_basis(kept, batch, options.limits, stats);
+                runs.push_back(run);
                 return true;
             });
-        detail::extend_basis(kept, batch, options.limits, stats);
+        const std::size_t total = runs.size();
+        const auto kept = detail::independent(std::move(runs), options.limits, stats);
         result.before = total;
         result.after = kept.size();
         if (kept.empty() || kept.size() == total) return result;

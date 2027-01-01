@@ -292,25 +292,19 @@ inline bool member(const CompressedRun& target, const std::vector<CompressedRun>
     return !first_nonmember({target}, basis, limits, stats).has_value();
 }
 
-// Appends to basis (which must be independent) every candidate that is not in
-// the span of basis and the candidates before it, with a single elimination.
-inline void extend_basis(std::vector<CompressedRun>& basis, std::vector<CompressedRun>& candidates,
-                         const Limits& limits, Stats& stats) {
-    std::vector<const CompressedRun*> runs;
-    for (const auto& b : basis) runs.push_back(&b);
-    for (const auto& c : candidates) runs.push_back(&c);
+// The runs that are not in the span of the runs before them, found with a single
+// elimination. They span the same space as all runs.
+inline std::vector<CompressedRun> independent(std::vector<CompressedRun> runs,
+                                              const Limits& limits, Stats& stats) {
+    std::vector<const CompressedRun*> columns;
+    for (const auto& r : runs) columns.push_back(&r);
     LinearSystem<Scalar> solver(runs.size(), 0);
-    each_row(runs, limits, stats, [&](std::vector<Scalar> row) { return solver.add(std::move(row)); });
-    const std::size_t old = basis.size();
-    for (std::size_t j = 0; j < candidates.size(); ++j)
-        if (solver.is_pivot(old + j)) basis.push_back(std::move(candidates[j]));
-    candidates.clear();
+    each_row(columns, limits, stats, [&](std::vector<Scalar> row) { return solver.add(std::move(row)); });
+    std::vector<CompressedRun> kept;
+    for (std::size_t j = 0; j < runs.size(); ++j)
+        if (solver.is_pivot(j)) kept.push_back(std::move(runs[j]));
+    return kept;
 }
-
-// Runs handled by one elimination. Growing with the basis keeps the repeated
-// work on the basis amortized, and the bound keeps the table from growing with
-// the number of all runs.
-inline std::size_t batch_size(std::size_t basis) { return std::max<std::size_t>(256, basis); }
 } // namespace detail
 
 inline Result check_inclusion(const Aut& a, const Aut& b, Options options) {
@@ -345,30 +339,25 @@ inline Result check_inclusion(const Aut& a, const Aut& b, Options options) {
                 }
                 return true;
             });
-        std::vector<CompressedRun> batch;
-        const auto flush = [&]() {
-            const auto bad = detail::first_nonmember(batch, basis, options.limits, result.stats);
-            if (bad) {
-                result.witness = batch[*bad];
-                result.outcome = Outcome::NotIncluded;
-            }
-            batch.clear();
-            return !bad;
-        };
-        bool inside = true;
+        std::vector<CompressedRun> targets;
+        bool complete = true;
         try {
             detail::enumerate(a, ai, options.qubits, options.limits, result.stats,
                 result.stats.a_runs, [&](const CompressedRun& run) {
-                    batch.push_back(run);
-                    if (batch.size() >= detail::batch_size(basis.size())) inside = flush();
-                    return inside;
+                    targets.push_back(run);
+                    return true;
                 });
         } catch (const detail::BudgetExceeded&) {
             // The runs found before the limit can still refute the inclusion.
-            if (flush()) throw;
-            inside = false;
+            complete = false;
         }
-        if (inside) flush();
+        const auto bad = detail::first_nonmember(targets, basis, options.limits, result.stats);
+        if (bad) {
+            result.witness = std::move(targets[*bad]);
+            result.outcome = Outcome::NotIncluded;
+        } else if (!complete) {
+            throw detail::BudgetExceeded{};
+        }
     } catch (const detail::BudgetExceeded&) {
         result.outcome = Outcome::ResourceLimit;
         result.witness.reset();

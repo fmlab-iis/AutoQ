@@ -228,3 +228,22 @@ BOOST_AUTO_TEST_CASE(options_do_not_change_the_verdict) {
         }
     }
 }
+
+#ifdef __linux__
+// Under an address-space limit, a failed allocation is reported instead of
+// aborting. Checking Grover 14 with span inclusion only needs about 3 GB.
+BOOST_AUTO_TEST_CASE(out_of_memory_is_reported) {
+    Run run;
+    const char* override_path = std::getenv("AUTOQ_TEST_CLI");
+    const std::string cli = override_path ? override_path : AUTOQ_CLI_PATH;
+    const auto output = (run.directory / "output.txt").string();
+    const auto cmd = "ulimit -v 1000000; " + quote(cli) + " aqhl " + quote(bench("grover/14", "pre.hsl")) + " " +
+                     quote(bench("grover/14", "circuit.qasm")) + " " + quote(bench("grover/14", "post.hsl")) +
+                     " --no-post-set-check >" + quote(output) + " 2>&1";
+    const int status = std::system(cmd.c_str());
+    std::ifstream f(output);
+    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>{});
+    BOOST_CHECK_MESSAGE(WIFEXITED(status) && WEXITSTATUS(status) == 3, text);
+    BOOST_CHECK_MESSAGE(contains(text, "Result: OOM (out of memory)"), text);
+}
+#endif

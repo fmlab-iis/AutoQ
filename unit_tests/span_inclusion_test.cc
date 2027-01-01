@@ -286,9 +286,9 @@ BOOST_AUTO_TEST_CASE(b_reduction_is_opt_in) {
 
 // Membership of many vectors is decided by one elimination. Compare it with
 // checking every vector separately and with the dense rank oracle; a reported
-// index must be a vector outside the span. extend_basis must keep exactly the
+// index must be a vector outside the span. independent() must keep exactly the
 // vectors that a one-by-one greedy selection keeps, in the same order.
-BOOST_AUTO_TEST_CASE(batched_elimination_agrees_with_one_by_one) {
+BOOST_AUTO_TEST_CASE(shared_elimination_agrees_with_one_by_one) {
     std::mt19937 rng(4242);
     const Limits limits;
     int inside=0, outside=0;
@@ -341,10 +341,8 @@ BOOST_AUTO_TEST_CASE(batched_elimination_agrees_with_one_by_one) {
         ++(all ? inside : outside);
 
         std::vector<std::vector<int>> greedy;
-        std::vector<CompressedRun> kept;
-        auto first=runs_of(bv), second=runs_of(av);
-        detail::extend_basis(kept,first,limits,stats);
-        detail::extend_basis(kept,second,limits,stats);
+        auto together=bv; together.insert(together.end(),av.begin(),av.end());
+        const auto kept=detail::independent(runs_of(together),limits,stats);
         for(const auto* vectors : {&bv,&av})
             for(const auto& v:*vectors) if(!in_span(greedy,v)) greedy.push_back(v);
         const auto expected=runs_of(greedy);
@@ -354,10 +352,10 @@ BOOST_AUTO_TEST_CASE(batched_elimination_agrees_with_one_by_one) {
     }
     BOOST_CHECK(inside>20 && outside>20);
 }
-// 300 vectors need two batches. The only vector outside the span comes last, so
-// it must be found in the second one and be the witness. If enumeration hits its
-// limit, a vector already found outside still refutes; otherwise it is unknown.
-BOOST_AUTO_TEST_CASE(more_vectors_than_one_batch) {
+// 300 vectors of A against 2 of B. The only vector outside the span comes last
+// and must be the witness. If enumeration hits its limit, a vector already found
+// outside still refutes; otherwise the answer is unknown.
+BOOST_AUTO_TEST_CASE(many_vectors_against_a_small_basis) {
     std::vector<std::vector<int>> av;
     for(int j=1;j<=300;++j) av.push_back({j,1,0,0});
     const auto b=span_test::from_vectors(2,{{1,0,0,0},{0,1,0,0}});
