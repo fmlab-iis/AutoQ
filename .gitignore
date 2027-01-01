@@ -27,3 +27,8 @@ benchmark*/_others/**
 build-wasm/
 site/playground/autoq.js
 site/playground/autoq.wasm
+
+# tools compared with AutoQ (benchmarks/CAV27/CAV27_compare_setup.sh)
+benchmarks/CAV27/tools/
+benchmarks/CAV27/compare.csv
+benchmarks/CAV27/logs/

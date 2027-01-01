@@ -1,0 +1,13 @@
+OPENQASM 3;
+include "stdgates.inc";
+qubit[4] q;
+qubit[3] w;
+h q[0];
+h q[1];
+h q[2];
+h q[3];
+ccx q[0], q[1], w[0];
+ccx w[0], q[2], w[1];
+ccx w[1], q[3], w[2];
+ccx w[0], q[2], w[1];
+ccx q[0], q[1], w[0];
