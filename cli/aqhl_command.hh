@@ -27,7 +27,8 @@
 // fixpoints) over concrete automata. If pre or post has free amplitude variables,
 // both are read as symbolic automata: variables with the same name are shared,
 // the constraints of pre are assumed and must imply those of post. Symbolic mode
-// does no pruning and does not support while. for and gate definitions are not
+// does no pruning and runs every loop for 2^n rounds (n qubits) instead of
+// checking for a fixpoint. for and gate definitions are not
 // supported yet.
 struct AqhlCommand {
     std::string pre_path{}, circuit_path{}, post_path{};

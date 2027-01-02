@@ -33,15 +33,17 @@
 // Inclusions that hold by construction (a predicate in the join of its two
 // measured components, a branch in the join of both branches, the loop body in
 // an invariant whose fixpoint check succeeded) are recorded but not recomputed.
-// What is checked: that every loop has reached its fixpoint, always with span
-// inclusion, and the final postcondition, see include_post().
+// What is checked: that every loop has reached its fixpoint, with span inclusion
+// (concrete amplitudes only), and the final postcondition, see include_post().
 // Linearly dependent generators are removed exactly (see span/prune.hh) after
 // the measures and joins of resets and inside loops, where they would pile up,
 // unless Config::prune is false. This lists all generators, so for an if outside
 // every loop it is done only while building a proof tree, to keep it readable.
 // The prover works over concrete automata and over symbolic automata (amplitude
 // variables shared by name between pre and post, see span/symbolic.hh). With
-// symbolic automata nothing is pruned and while loops give UnsupportedInput.
+// symbolic automata nothing is pruned, and a loop is not checked for a fixpoint:
+// it runs 2^n rounds, after which the invariant is complete for every valuation
+// of the variables because the span cannot grow more often, see fixpoint().
 namespace AUTOQ::AQHL {
 struct Config {
     AUTOQ::Span::Limits limits{};
@@ -193,11 +195,30 @@ private:
 
     LoopResult fixpoint(const Stmt& s, const Aut& entry) const {
         if constexpr (symbolic) {
-            (void)s;
-            LoopResult unsupported{entry, AUTOQ::Span::Result{}, 0};
-            unsupported.status.outcome = AUTOQ::Span::Outcome::UnsupportedInput;
-            unsupported.status.message = "while loops are not supported with symbolic amplitudes";
-            return unsupported;
+            // For fixed values of the variables, let U_k be the span of the states
+            // after at most k rounds. U_{k+1} depends only on U_k, so once the
+            // dimension stays the same it stays the same forever, and it is at
+            // most 2^n. Hence U_k with k = 2^n is the least fixpoint. Each round
+            // runs the body on the states of the previous round only.
+            LoopResult result{entry, AUTOQ::Span::Result{}, 0};
+            if (qubits_ >= 63) {
+                result.status.outcome = AUTOQ::Span::Outcome::ResourceLimit;
+                result.status.message = "too many qubits for 2^n loop rounds with symbolic amplitudes";
+                return result;
+            }
+            Aut latest = entry;
+            const std::size_t rounds = std::size_t{1} << qubits_;
+            for (; result.iterations < rounds; ++result.iterations) {
+                std::vector<Obligation> open;
+                latest = image(s.body, project(latest, s.qubit, !s.negate), open, true);
+                if (!open.empty()) {
+                    result.status = open.front().result;
+                    return result;
+                }
+                result.invariant = result.invariant || latest;
+            }
+            result.status.outcome = AUTOQ::Span::Outcome::Included;
+            return result;
         } else {
             AUTOQ::Span::Options options;
             options.qubits = qubits_;
@@ -315,7 +336,7 @@ private:
         const bool continue_outcome = !s.negate;
         const std::size_t inv = tree_.add_fresh(fixed.invariant,
             "loop invariant R = least fixpoint of R := R ∨ S(M_cont R) starting from " + tree_.names.at(pre) +
-            " (" + std::to_string(fixed.iterations) + " growth steps)");
+            " (" + std::to_string(fixed.iterations) + (symbolic ? " rounds)" : " growth steps)"));
         const std::size_t body_pre = add_projection(inv, s.qubit, continue_outcome,
             "continue branch: precondition P = M_cont R of the loop body");
         const std::size_t exit_pre = add_projection(inv, s.qubit, s.negate,
@@ -340,6 +361,8 @@ private:
         Obligation fix;
         fix.text = "fixpoint: body image of " + tree_.names.at(body_pre) + " ⊆span " + tree_.names.at(inv);
         fix.result = fixed.status;
+        if (symbolic && fixed.status.outcome == AUTOQ::Span::Outcome::Included)
+            fix.reason = "by the dimension bound 2^n";
         loop.obligations.push_back(std::move(fix));
         loop.premises.push_back(std::move(body));
         std::vector<Obligation> obligations;

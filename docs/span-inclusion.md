@@ -36,9 +36,10 @@ This wiring is not evidence that tests have passed: inspect the actual CI logs f
 
 `autoq aqhl pre.hsl circuit.qasm post.hsl` computes the strongest postcondition forward and checks it against `post.hsl`.
 
-- Loop fixpoints are always checked with span inclusion.
+- With concrete amplitudes, loop fixpoints are always checked with span inclusion.
+- With symbolic amplitudes, a loop is not checked for a fixpoint. It always runs 2^n rounds for n qubits, which is enough for every value of the variables because the span can grow at most 2^n times. This is meant for programs with few qubits.
 - The postcondition is checked with set inclusion first (every state is a multiple of a state of the postcondition), which implies span inclusion and does not list the generators. Only if that fails is span inclusion run. `--no-post-set-check` runs span inclusion only. The verdict is the same. Set inclusion applies to concrete automata only and is not bounded by the limits above.
 - Inclusions that hold by construction (a predicate in the join of its two measured components, a branch in the join of both branches, the loop body in an invariant whose fixpoint check succeeded) are not recomputed. The proof tree marks them "by construction", and marks the postcondition "set inclusion" if that check discharged it.
 - The proof tree is built only with `--proof-tree`. Without it, dependent generators are removed for resets and inside loops only.
-- A loop whose fixpoint was not established, because of a limit or symbolic amplitudes, never gives VALID. INVALID is still possible, when the states already found violate the postcondition.
+- A loop whose fixpoint was not established, because of a limit, never gives VALID. INVALID is still possible, when the states already found violate the postcondition.
 - If a memory allocation fails, `aqhl` prints `Result: OOM (out of memory)` and exits with code 3. If the operating system kills the process instead, there is no output and the shell reports 137.

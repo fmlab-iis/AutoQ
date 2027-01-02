@@ -124,18 +124,19 @@ def main():
         elif family == "hhl":
             pre = span(*strings(4))
             post = span({"0001": 1 + 0j, "1001": 3 + 0j})
-        elif family == "rus":
-            pre = span("00")
-            post = span({"00": 1 + 0j, "01": 1j * sqrt(2)})
-        elif family == "teleport":
+        elif family in ("rus", "teleport"):
             # A reference qubit r is appended. By linearity, the input |0>|0>_r + |1>|1>_r
             # stands for a|0> + b|1> with all a and b.
             n += 1
             extended = QuantumCircuit(n, circuit.num_clbits)
             extended.compose(circuit, range(n - 1), range(circuit.num_clbits), inplace=True)
             circuit = extended
-            pre = span({"0000": 1 + 0j, "0110": 1 + 0j, "1001": 1 + 0j, "1111": 1 + 0j})
-            post = span(*[{x + "00": 1 + 0j, x + "11": 1 + 0j} for x in strings(2)])
+            if family == "rus":
+                pre = span({"000": 1 + 0j, "011": 1 + 0j})
+                post = span({"000": 1 + 0j, "010": 1j * sqrt(2), "001": 1j * sqrt(2), "011": 1 + 0j})
+            else:
+                pre = span({"0000": 1 + 0j, "0110": 1 + 0j, "1001": 1 + 0j, "1111": 1 + 0j})
+                post = span(*[{x + "00": 1 + 0j, x + "11": 1 + 0j} for x in strings(2)])
         elif family == "grover":
             k = int(size)
             pre = span("0" * n)

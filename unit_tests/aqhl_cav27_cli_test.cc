@@ -21,8 +21,8 @@
 
 // aqhl on the CAV27 benchmarks (benchmarks/CAV27): teleport, rus and hhl, plus
 // hhl_pre_zero from benchmarks/all. Correct circuits are VALID (exit code 0); buggy circuits are
-// INVALID (exit code 2). Teleport is symbolic: the message amplitudes a and b are
-// shared by pre and post, so it exercises the symbolic span inclusion path, which
+// INVALID (exit code 2). Teleport and rus are symbolic: the input amplitudes a and b
+// are shared by pre and post, so they exercise the symbolic span inclusion path, which
 // prints an "SMT calls:" line. The other benchmarks are concrete.
 namespace {
 std::string quote(const std::string& s) {
@@ -86,12 +86,75 @@ BOOST_AUTO_TEST_CASE(teleport_buggy_is_invalid) {
     expect_invalid("teleport", "pre.hsl", "buggy.qasm", "post.hsl", "Result: INVALID (4 gates)", true);
 }
 
+// Repeat until success (QIL Fig. 12) for every input a|0> + b|1> of the second qubit.
 BOOST_AUTO_TEST_CASE(rus_circuit_is_valid) {
-    expect_valid("rus", "pre.hsl", "circuit.qasm", "post.hsl", "Result: VALID (9 gates)");
+    expect_valid("rus", "pre.hsl", "circuit.qasm", "post.hsl", "Result: VALID (9 gates)", true);
 }
 
 BOOST_AUTO_TEST_CASE(rus_buggy_is_invalid) {
-    expect_invalid("rus", "pre.hsl", "buggy.qasm", "post.hsl", "Result: INVALID (8 gates)");
+    expect_invalid("rus", "pre.hsl", "buggy.qasm", "post.hsl", "Result: INVALID (8 gates)", true);
+}
+
+// With symbolic amplitudes a loop runs 2^n rounds without a fixpoint check.
+BOOST_AUTO_TEST_CASE(symbolic_loops) {
+    Run run;
+    const auto write = [&run](const std::string& name, const std::string& text) {
+        const auto path = (run.directory / name).string();
+        std::ofstream(path) << text;
+        return path;
+    };
+    const auto state = [&write](const std::string& name, const std::string& set) {
+        return write(name, "Extended Dirac\n{" + set + "}\n");
+    };
+    const auto head = [](int qubits) {
+        return "OPENQASM 3;\ninclude \"stdgates.inc\";\nqubit[" + std::to_string(qubits) + "] qb;\nbit[1] outcome;\n";
+    };
+    const auto check = [&run](const std::string& pre, const std::string& circuit, const std::string& post, int code) {
+        for (const std::string flags : {"", " --proof-tree"}) {
+            const auto r = run.aqhl(pre, circuit, post, flags);
+            BOOST_CHECK_MESSAGE(r.first == code, circuit + " " + post + flags + "\n" + r.second);
+        }
+    };
+
+    // The identity instead of V, and V with the wrong sign.
+    const std::string rus = bench("rus", "circuit.qasm");
+    check(bench("rus", "pre.hsl"), rus, bench("rus", "pre.hsl"), 2);
+    check(bench("rus", "pre.hsl"), rus, state("sign.hsl", "(a - i*sqrt2*b)|00> + (b - i*sqrt2*a)|01>"), 2);
+    const auto tree = run.aqhl(bench("rus", "pre.hsl"), rus, bench("rus", "post.hsl"), " --proof-tree");
+    BOOST_CHECK_MESSAGE(contains(tree.second, "(4 rounds)"), tree.second);
+    BOOST_CHECK_MESSAGE(contains(tree.second, "by the dimension bound 2^n"), tree.second);
+
+    // The body permutes the basis states of qb[0..2] with an orbit of length 7.
+    // All seven must be found: leaving out any of them in the postcondition is an error.
+    const std::pair<std::size_t, std::size_t> gates[] = {{0, 1}, {1, 2}, {2, 0}};
+    std::string body;
+    for (const auto& [c, t] : gates)
+        body += "cx qb[" + std::to_string(c) + "], qb[" + std::to_string(t) + "];\n";
+    std::vector<std::string> reachable;
+    std::string bits = "100";
+    do {
+        reachable.push_back(bits);
+        for (const auto& [c, t] : gates)
+            if (bits[c] == '1') bits[t] = bits[t] == '1' ? '0' : '1';
+    } while (bits != "100");
+    BOOST_REQUIRE_EQUAL(reachable.size(), 7U);
+    const auto orbit = write("orbit.qasm", head(4) + "outcome[0] = measure qb[3];\nwhile (outcome[0]) {\n" + body +
+                             "h qb[3];\noutcome[0] = measure qb[3];\n}\n");
+    const auto orbit_pre = state("orbit_pre.hsl", "a|1001>");
+    for (std::size_t skip = 0; skip <= reachable.size(); ++skip) {
+        std::string set;
+        for (std::size_t k = 0; k < reachable.size(); ++k)
+            if (k != skip) set += (set.empty() ? "|" : ", |") + reachable[k] + "0>";
+        check(orbit_pre, orbit, state("orbit_post.hsl", set), skip == reachable.size() ? 0 : 2);
+    }
+
+    // The inner loop ends with qb[1] = 0, the outer one with qb[0] = 0.
+    const auto nested = write("nested.qasm", head(2) +
+        "h qb[0];\noutcome[0] = measure qb[0];\nwhile (outcome[0]) {\nh qb[1];\noutcome[0] = measure qb[1];\n"
+        "while (outcome[0]) {\nh qb[1];\noutcome[0] = measure qb[1];\n}\nh qb[0];\noutcome[0] = measure qb[0];\n}\n");
+    const auto nested_pre = state("nested_pre.hsl", "a|00>");
+    check(nested_pre, nested, state("zero.hsl", "|00>"), 0);
+    check(nested_pre, nested, state("one.hsl", "|01>"), 2);
 }
 
 // HHL as a repeat-until-success loop: a concrete zero state and the set of all basis states.
@@ -157,7 +220,7 @@ BOOST_AUTO_TEST_CASE(timing_is_printed_for_every_verdict) {
         {"rus", "buggy.qasm", "", "Result: INVALID", 2},
         {"teleport", "circuit.qasm", "", "Result: VALID", 0},
         {"teleport", "buggy.qasm", "", "Result: INVALID", 2},
-        {"rus", "circuit.qasm", " --max-search-steps 1", "Result: INCONCLUSIVE", 3},
+        {"hhl", "circuit.qasm", " --max-search-steps 1", "Result: INCONCLUSIVE", 3},
     };
     const std::regex line("Memory: [1-9][0-9]*MB\\nTiming: other ([0-9]+)\\.([0-9]{6})s, execution ([0-9]+)\\.([0-9]{6})s, "
                           "inclusion ([0-9]+)\\.([0-9]{6})s, total ([0-9]+)\\.([0-9]{6})s\nResult: ");
@@ -214,8 +277,8 @@ BOOST_AUTO_TEST_CASE(options_do_not_change_the_verdict) {
         {zero, nested, zero, 0, "", true},
         {zero, nested, orthogonal, 2, "", false},
         {zero, nested, zero, 3, " --max-search-steps 1", true},
-        // Loops are not supported with symbolic amplitudes; this must not become INVALID.
-        {symbolic, rus, rus_post, 4, "", false},
+        {symbolic, rus, rus_post, 0, "", false},
+        {symbolic, rus, symbolic, 2, "", false},
     };
     for (const auto& c : cases) {
         for (const std::string flags : {"", " --no-post-set-check", " --no-prune", " --no-post-set-check --no-prune"}) {

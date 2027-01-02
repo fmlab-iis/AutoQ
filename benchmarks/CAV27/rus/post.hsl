@@ -1,2 +1,2 @@
 Extended Dirac
-{|00> + (i*sqrt2)|01>}
+{(a + i*sqrt2*b)|00> + (b + i*sqrt2*a)|01>}
