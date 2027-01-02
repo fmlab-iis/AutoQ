@@ -10,12 +10,15 @@
 #define BOOST_TEST_MODULE QasmParsingInclusionCli
 #include <boost/test/unit_test.hpp>
 
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <utility>
+#include <vector>
 
 #include "autoq/symbol/concrete.hh"
 #include "autoq/complex/complex.hh"
@@ -74,6 +77,20 @@ BOOST_AUTO_TEST_CASE(inclusion_checker_equal_automata)
 #define AUTOQ_CLI_PATH "autoq"
 #endif
 
+// Run the CLI and return its exit code and its combined stdout and stderr.
+static std::pair<int, std::string> run_cli(const std::string& args)
+{
+    std::string cmd = std::string(AUTOQ_CLI_PATH) + " " + args + " 2>&1";
+    FILE* pipe = popen(cmd.c_str(), "r");
+    BOOST_REQUIRE_MESSAGE(pipe, "popen failed: " + cmd);
+    std::string output;
+    char buffer[512];
+    while (fgets(buffer, sizeof(buffer), pipe) != nullptr)
+        output += buffer;
+    int status = pclose(pipe);
+    return {WIFEXITED(status) ? WEXITSTATUS(status) : -1, output};
+}
+
 // Launch autoq ver on the three-qubit BV benchmark's precondition, QASM circuit,
 // and postcondition. Successful end-to-end CLI verification must exit with zero.
 BOOST_AUTO_TEST_CASE(cli_subprocess_verification)
@@ -90,4 +107,35 @@ BOOST_AUTO_TEST_CASE(cli_subprocess_verification)
     int status = std::system(cmd_str.c_str());
     int exit_code = WEXITSTATUS(status);
     BOOST_REQUIRE_MESSAGE(exit_code == 0, "CLI verification failed (exit " + std::to_string(exit_code) + "): " + cmd_str);
+}
+
+// The union used to concatenate the constraints of both operands. Without a Constraints
+// section, two if statements gave the unknown SMT constant truetruetruetrue.
+BOOST_AUTO_TEST_CASE(union_joins_constraints_with_and)
+{
+    std::string dir = test_dir_from_file(__FILE__, "testcase/IfSymbolic/");
+    auto aut = AUTOQ::Parsing::TimbukParser<AUTOQ::Symbol::Symbolic>::ReadAutomaton(dir + "pre.hsl");
+    auto joined = [&](const std::string& a, const std::string& b) {
+        auto left = aut, right = aut;
+        left.constraints = a;
+        right.constraints = b;
+        return (left || right).constraints;
+    };
+    BOOST_CHECK_EQUAL(joined("true", "true"), "true");
+    BOOST_CHECK_EQUAL(joined("true", "(> a 0)"), "(> a 0)");
+    BOOST_CHECK_EQUAL(joined("(> a 0)", "true"), "(> a 0)");
+    BOOST_CHECK_EQUAL(joined("(> a 0)", ""), "(> a 0)");
+    BOOST_CHECK_EQUAL(joined("(> a 0)", "(> a 0)"), "(> a 0)");
+    BOOST_CHECK_EQUAL(joined("(> a 0)", "(> b 0)"), "(and (> a 0) (> b 0))");
+
+    auto f = [&](const std::string& name) { return " \"" + dir + name + "\""; };
+    for (const std::string suffix : {".hsl", "_constrained.hsl"}) {
+        for (const auto& [circuit, verdict] : std::vector<std::pair<std::string, std::string>>{
+                {"teleport.qasm", "[OK]"}, {"teleport_bug.qasm", "[failed]"}}) {
+            auto [code, output] = run_cli("ver" + f("pre" + suffix) + f(circuit) + f("post" + suffix));
+            BOOST_CHECK_MESSAGE(code == 0, circuit + suffix + ":\n" + output);
+            BOOST_CHECK_MESSAGE(output.find("The verification process " + verdict) != std::string::npos,
+                circuit + suffix + ":\n" + output);
+        }
+    }
 }

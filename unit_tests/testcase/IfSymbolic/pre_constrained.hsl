@@ -1,0 +1,6 @@
+Extended Dirac
+{a |0> + b |1>} ⊗ {|00> + |11>}
+
+Constraints
+real(a) > 0
+imag(b) = 0
