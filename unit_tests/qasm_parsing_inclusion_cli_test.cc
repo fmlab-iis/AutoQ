@@ -761,3 +761,34 @@ BOOST_AUTO_TEST_CASE(eq_rejects_while_loops)
     BOOST_CHECK_MESSAGE(if_code == 0, if_out);
     BOOST_CHECK_MESSAGE(if_out.find("not supported by eq") == std::string::npos, if_out);
 }
+
+// The union used to concatenate the constraints of both operands. Without a Constraints
+// section, two if statements gave the unknown SMT constant truetruetruetrue.
+BOOST_AUTO_TEST_CASE(union_joins_constraints_with_and)
+{
+    std::string dir = test_dir_from_file(__FILE__, "testcase/IfSymbolic/");
+    auto aut = AUTOQ::Parsing::TimbukParser<AUTOQ::Symbol::Symbolic>::ReadAutomaton(dir + "pre.hsl");
+    auto joined = [&](const std::string& a, const std::string& b) {
+        auto left = aut, right = aut;
+        left.constraints = a;
+        right.constraints = b;
+        return (left || right).constraints;
+    };
+    BOOST_CHECK_EQUAL(joined("true", "true"), "true");
+    BOOST_CHECK_EQUAL(joined("true", "(> a 0)"), "(> a 0)");
+    BOOST_CHECK_EQUAL(joined("(> a 0)", "true"), "(> a 0)");
+    BOOST_CHECK_EQUAL(joined("(> a 0)", ""), "(> a 0)");
+    BOOST_CHECK_EQUAL(joined("(> a 0)", "(> a 0)"), "(> a 0)");
+    BOOST_CHECK_EQUAL(joined("(> a 0)", "(> b 0)"), "(and (> a 0) (> b 0))");
+
+    auto f = [&](const std::string& name) { return " \"" + dir + name + "\""; };
+    for (const std::string suffix : {".hsl", "_constrained.hsl"}) {
+        for (const auto& [circuit, verdict] : std::vector<std::pair<std::string, std::string>>{
+                {"teleport.qasm", "[OK]"}, {"teleport_bug.qasm", "[failed]"}}) {
+            auto [code, output] = run_cli("ver" + f("pre" + suffix) + f(circuit) + f("post" + suffix));
+            BOOST_CHECK_MESSAGE(code == 0, circuit + suffix + ":\n" + output);
+            BOOST_CHECK_MESSAGE(output.find("The verification process " + verdict) != std::string::npos,
+                circuit + suffix + ":\n" + output);
+        }
+    }
+}

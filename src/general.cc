@@ -12,6 +12,16 @@
 #include <chrono> // used in remove_useless
 #include <queue> // used in remove_useless
 
+namespace {
+/// The conjunction of two SMT constraints, each of which is one term, "true" or empty.
+std::string conjunction(const std::string &a, const std::string &b) {
+    auto is_true = [](const std::string &c) { return c.empty() || c == "true"; };
+    if (is_true(b) || a == b) return a;
+    if (is_true(a)) return b;
+    return "(and " + a + " " + b + ")";
+}
+}  // namespace
+
 template <typename Symbol>
 AUTOQ::Automata<Symbol> AUTOQ::Automata<Symbol>::operator*(Automata<Symbol> aut2) const {
     // Step 1. Modify the first-layer transitions of aut2 so that
@@ -176,7 +186,7 @@ AUTOQ::Automata<Symbol> AUTOQ::Automata<Symbol>::operator||(const Automata<Symbo
     result.reduce();
     for (const auto &var : o.vars)
         result.vars.insert(var);
-    result.constraints += o.constraints;
+    result.constraints = conjunction(result.constraints, o.constraints);
     if (stats_->opLog) std::cout << __FUNCTION__ << "：" << stateNum << " states " << count_transitions() << " transitions\n";
     return result;
 }
@@ -369,7 +379,7 @@ AUTOQ::Automata<Symbol> AUTOQ::Automata<Symbol>::operator&&(const Automata<Symbo
             result.vars.insert(var);
         for (const auto &var : o.vars)
             result.vars.insert(var);
-        result.constraints += o.constraints;
+        result.constraints = conjunction(result.constraints, o.constraints);
     }
     /***************************************************************/
 
