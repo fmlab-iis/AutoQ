@@ -1,10 +1,12 @@
 #!/bin/bash
 # =============================================================================
-# Installs the two tools compared in the paper into benchmarks/CAV27/tools/ (ignored by git):
+# Installs the three tools compared in the paper into benchmarks/CAV27/tools/ (ignored by git):
 #   QisMC 1.0.0                    https://doi.org/10.5281/zenodo.22895081
 #   symQV, commit c914a34          https://github.com/fabianbauermarquart/symQV
+#   AutoQ 2.0, commit 23af539f     https://github.com/fmlab-iis/AutoQ (branch main)
 #   dReal 4.21.06.2 (for symQV)    https://github.com/dreal/dreal4
-# No root is needed, except once for the system packages named in the check below.
+# No root is needed, except once for the system packages named in the check below. AutoQ 2.0
+# needs the packages with which this repository is built (install-dependencies.sh).
 #
 # Usage:  bash CAV27_compare_setup.sh
 # A tool that is already installed is skipped; remove its folder in tools/ to reinstall it.
@@ -75,6 +77,15 @@ if [ ! -f symqv/.installed ]; then
     uv venv --python 3.10 symqv/.venv
     uv pip install --python symqv/.venv/bin/python numpy==1.23.5 scipy==1.15.3 pyparsing==3.0.9 z3-solver==4.11.2.0 setuptools==79.0.1
     touch symqv/.installed
+fi
+
+if [ ! -f autoq2/.installed ]; then
+    echo "=== AutoQ 2.0"
+    rm -rf autoq2
+    git clone -q https://github.com/fmlab-iis/AutoQ autoq2
+    git -C autoq2 checkout -q 23af539ff7c284e66fde692dd3a2dfe285212bbe
+    make -C autoq2 release
+    touch autoq2/.installed
 fi
 
 echo "[✓] Installed in $TOOLS. Next: bash CAV27_compare.sh"

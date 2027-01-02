@@ -1,25 +1,28 @@
 #!/bin/bash
 # =============================================================================
-# Runs QisMC and symQV on the CAV27 benchmarks (install them with CAV27_compare_setup.sh).
+# Runs QisMC, symQV and AutoQ 2.0 on the CAV27 benchmarks (install them with CAV27_compare_setup.sh).
 #   benchmarks/CAV27/compare.csv                    one row per run, appended as soon as it finishes
 #   benchmarks/CAV27/logs/<tool>_<program>.log      the complete output of each run
-# The aligned table is printed at the end. The numbers of AutoQ are in table.csv (CAV27_run.sh).
+# The aligned table is printed at the end. The numbers of our tool are in table.csv (CAV27_run.sh).
 #
-# Programs: coin_flip, hhl, teleport, rus and grover for QisMC; teleport and grover for symQV,
-#   which cannot express the others. Each tool runs grover from n = 3 upward and stops at the
-#   first size that it does not finish.
+# Programs: coin_flip, hhl, teleport, rus and grover for QisMC; teleport and grover for symQV;
+#   teleport, rus and grover for AutoQ 2.0. They cannot express the others. Each tool runs
+#   grover from n = 3 upward and stops at the first size that it does not finish.
 #   precision/   our own family with a wrong specification (_bug), for the tolerances of QisMC;
-#                only here AutoQ runs too
+#                only here our tool runs too (as "autoq")
+#   _symbolic    AutoQ 2.0 with the symbolic input of rus instead of a reference qubit
 #   _nospec      control runs of symQV without the specification; "sat" is the expected answer
 # Columns:
 #   result    ✓ proved, ✗ violated, TO timeout, OOM out of memory
+#             inv (AutoQ 2.0): the loop invariant was rejected, so nothing was decided
 #   fixpoint  QisMC only: strongest postcondition      check  QisMC: inclusion in the postcondition;
 #             symQV: encoding and dReal                total  without loading the Python packages
+#             AutoQ 2.0 gets its loop invariants from autoq2_encoding.py and has only a total.
 #             For autoq, fixpoint is its execution time and check its inclusion time.
 #
-# Usage:  bash CAV27_compare.sh [qismc] [symqv]      (default: both)
+# Usage:  bash CAV27_compare.sh [qismc] [symqv] [autoq2]      (default: all)
 # Env:    TIMEOUT=900 (seconds per run)   MEM_GB=0 (address-space limit in whole GB, 0 = none)
-#         QISMC_DIR, SYMQV_DIR, DREAL (other installations)   AUTOQ_BIN=path/to/autoq
+#         QISMC_DIR, SYMQV_DIR, DREAL, AUTOQ2_BIN (other installations)   AUTOQ_BIN=path/to/autoq
 # =============================================================================
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -27,8 +30,9 @@ TIMEOUT="${TIMEOUT:-900}"
 MEM_GB="${MEM_GB:-0}"
 export QISMC_DIR="${QISMC_DIR:-$PWD/tools/qismc}"
 export SYMQV_DIR="${SYMQV_DIR:-$PWD/tools/symqv}"
+export AUTOQ2_BIN="${AUTOQ2_BIN:-$PWD/tools/autoq2/build/cli/autoq}"
 AUTOQ_BIN="${AUTOQ_BIN:-../../build/cli/autoq}"
-TOOLS=("$@"); [ $# -eq 0 ] && TOOLS=(qismc symqv)
+TOOLS=("$@"); [ $# -eq 0 ] && TOOLS=(qismc symqv autoq2)
 export PYTHONUTF8=1
 OUT="compare.csv"
 
@@ -36,7 +40,8 @@ for tool in "${TOOLS[@]}"; do
     case "$tool" in
         qismc) python="$QISMC_DIR/.venv/bin/python" ;;
         symqv) python="$SYMQV_DIR/.venv/bin/python" ;;
-        *) echo "Usage: bash CAV27_compare.sh [qismc] [symqv]"; exit 1 ;;
+        autoq2) python="$AUTOQ2_BIN" ;;
+        *) echo "Usage: bash CAV27_compare.sh [qismc] [symqv] [autoq2]"; exit 1 ;;
     esac
     [ -x "$python" ] || { echo "[!] $tool is not installed. Run: bash CAV27_compare_setup.sh"; exit 1; }
 done
@@ -76,6 +81,7 @@ run_case() {
         VALID) result="✓" ;;
         INVALID) result="✗" ;;
         SAT|UNSAT) result="${verdict,,}" ;;
+        REJECTED) result="inv" ;;
         *)
             if [ "$rc" -eq 124 ]; then
                 result="TO"; total=">${TIMEOUT}s"
@@ -104,6 +110,10 @@ symqv() {
     local label="$1" expected="$2"; shift 2
     LD_LIBRARY_PATH="$PWD/tools/dreal/opt/libibex/2.7.4/lib:${LD_LIBRARY_PATH:-}" \
         run_case symqv "$label" "$expected" "$SYMQV_DIR/.venv/bin/python" symqv_encoding.py "$@"
+}
+autoq2() {
+    local label="$1" expected="$2"; shift 2
+    run_case autoq2 "$label" "$expected" python3 autoq2_encoding.py "$1" "${2:-circuit.qasm}" "logs/autoq2_$label"
 }
 grover() {   # grover TOOL
     local dir n
@@ -137,6 +147,13 @@ for tool in "${TOOLS[@]}"; do
             run_case autoq "precision_$k" VALID "$AUTOQ_BIN" aqhl "${dir}pre.hsl" "${dir}circuit.qasm" "${dir}post.hsl" --timing
             run_case autoq "precision_${k}_bug" INVALID "$AUTOQ_BIN" aqhl "${dir}pre.hsl" "${dir}buggy.qasm" "${dir}post.hsl" --timing
         done
+    elif [ "$tool" = autoq2 ]; then
+        autoq2 teleport VALID teleport
+        autoq2 teleport_bug INVALID teleport buggy.qasm
+        autoq2 rus VALID rus
+        autoq2 rus_bug REJECTED rus buggy.qasm
+        autoq2 rus_symbolic VALID rus symbolic
+        grover autoq2
     else
         symqv teleport VALID teleport
         symqv teleport_bug INVALID teleport bug
